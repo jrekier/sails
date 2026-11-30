@@ -23,6 +23,10 @@ const PORT = Number(process.env.PORT ?? 3001);
 const app = express();
 const http = createServer(app);
 const io = new Server(http);
+const games = new Map<string, Game>(); // all live games, in memory
+
+// Railway (and other hosts) ping this to know the server is alive.
+app.get('/health', (_req, res) => { res.json({ ok: true, games: games.size }); });
 
 // In production the built React app is served from /dist.
 if (process.env.NODE_ENV === 'production') {
@@ -30,8 +34,6 @@ if (process.env.NODE_ENV === 'production') {
   app.use(express.static(dist));
   app.get('/{*any}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
-
-const games = new Map<string, Game>();
 
 const lobbyList = (): LobbyGame[] => [...games.values()].map((g) => ({
   id: g.id, host: g.host, players: g.players.map((p) => p.name), started: g.started,

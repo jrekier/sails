@@ -80,3 +80,17 @@ Making the game smarter means moving more rules into that kind of code, one at a
 - **Express 5 changed its wildcard route** from `'*'` to `'/{*any}'`, so the production server crashed at startup. Lesson: major version upgrades break things, so run the real build, not just dev mode.
 - **The deck dropdown was empty.** The server sent the deck list the moment the socket connected, before React was listening for it. The fix is a `hello` handshake: the page asks for data once it's ready.
 - **Blank page in the game.** A `useEffect` written as `() => el.scrollIntoView()` returned a value, and new Chrome versions make that a Promise. React expects an effect to return nothing or a cleanup function, so it crashed. Adding braces, `() => { ... }`, fixed it.
+
+## Hosting on Railway
+
+Railway builds the app automatically from GitHub. It sees a Node project, runs `npm run build` (Vite bundles the React client into `dist/`) and then `npm start` (the Node server, which also serves `dist/`). No config file is needed.
+
+1. Push this code to a GitHub repo.
+2. In Railway: **New Project → Deploy from GitHub repo**, then pick the repo.
+3. In the service's **Settings → Networking**, click **Generate Domain**. That URL is your site.
+4. Optional: set the healthcheck path to `/health`.
+
+Two things to know:
+- **Games live in memory.** A redeploy or restart wipes the games in progress. That's fine for now; saving games in a database comes later.
+- **Run one instance only.** Both players must be connected to the same server process, so don't scale the service to several replicas.
+- Railway sets `PORT` for you, and the server reads it.
