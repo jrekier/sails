@@ -131,3 +131,42 @@ input, select { font: inherit; background: var(--sea); color: var(--text); borde
 .deck-link { font-size: 12px; }
 .credits { color: var(--muted); font-size: 11px; text-align: center; margin-top: 30px; line-height: 1.5; }
 @media (max-width: 800px) { .menu-head { flex-direction: column; } .big-art { width: 70%; align-self: center; } }
+
+/* Rules engine UI */
+.turn { background: var(--sea3); border: 1px solid var(--brass-dim); border-radius: 12px; padding: 3px 10px; font-size: 12px; }
+.prompt-bar { position: fixed; left: 0; right: 300px; bottom: 0; z-index: 8; background: rgba(15,28,43,.97);
+  border-top: 2px solid var(--brass); padding: 10px 14px; display: grid; gap: 6px; max-height: 45vh; overflow-y: auto;
+  box-shadow: 0 -8px 24px rgba(0,0,0,.4); }
+.prompt-bar.mine { border-top-color: var(--me); }
+.prompt-bar.waiting-bar { color: var(--muted); font-style: italic; border-top-color: #36506a; }
+.prompt-title { font-family: 'IM Fell English SC', Georgia, serif; font-size: 20px; color: var(--brass); }
+.prompt-bar .rules { margin: 0; }
+.prompt-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+.bar-spacer { height: 180px; }
+.card.selectable { box-shadow: 0 0 0 3px rgba(201,162,75,.55), 0 0 12px rgba(201,162,75,.6); cursor: pointer; }
+.card.picked { box-shadow: 0 0 0 4px var(--me), 0 0 16px var(--me); transform: translateY(-6px); }
+.card.engaged.picked { transform: rotate(90deg) translateX(-6px); }
+.card.dueling { box-shadow: 0 0 0 3px #e0533f, 0 0 14px #e0533f; }
+.card-slot { position: relative; }
+.attached { position: absolute; bottom: -4px; left: 2px; right: 2px; z-index: 2; display: grid; gap: 1px; pointer-events: none; }
+.attached span { background: rgba(43,33,22,.92); color: var(--parchment); font-size: 9px; padding: 1px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.loc-renown { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; font-family: Inter, sans-serif; font-size: 12px; }
+.loc-renown b { color: var(--brass); }
+.loc-renown button { padding: 0 7px; font-size: 12px; line-height: 18px; }
+.duel { background: linear-gradient(90deg, rgba(160,40,30,.25), rgba(15,28,43,.6), rgba(160,40,30,.25)); border: 1px solid #a3261c; border-radius: 10px; padding: 8px 12px; }
+.duel-title { font-family: 'IM Fell English SC', Georgia, serif; font-size: 18px; color: #f0a090; text-align: center; }
+.duel-sides { display: flex; justify-content: center; align-items: center; gap: 16px; }
+.duelist { display: grid; text-align: center; gap: 2px; padding: 6px 10px; border-radius: 8px; min-width: 150px; }
+.duelist.active { background: rgba(224,83,63,.18); outline: 1px solid #e0533f; }
+.duelist .threat { color: #ff9b85; font-weight: 700; font-size: 16px; }
+.vs { font-family: 'IM Fell English SC', Georgia, serif; color: var(--muted); }
+.winner { text-align: center; font-family: 'IM Fell English SC', Georgia, serif; font-size: 30px; color: var(--brass); padding: 12px; border: 1px solid var(--brass); border-radius: 10px; background: rgba(201,162,75,.1); }
+.tools-toggle { background: none; border: none; color: var(--muted); text-align: left; padding: 4px 0; }
+.mod { display: inline-flex; gap: 3px; align-items: center; font-size: 12px; margin-right: 8px; }
+.mod button { padding: 0 6px; }
+.wound-text { color: #ff8a75; }
+.loc-name { display: grid; }
+@media (max-width: 800px) {
+  .prompt-bar { right: 0; max-height: 50vh; }
+  .duelist { min-width: 0; }
+}

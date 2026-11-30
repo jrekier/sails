@@ -5,52 +5,65 @@
 // change state directly; they send a GameAction, and `handleAction`
 // decides whether it's allowed and applies it.
 //
-// Three ideas to notice:
 //  1. State lives only here (server-authoritative → no cheating).
 //  2. `viewFor(playerId)` builds a filtered copy per viewer, so your
 //     opponent's hand and deck order never leave the server.
-//  3. Phase changes run small bits of automation (Dawn deals city
-//     cards, Dusk cleans up). That's where a rules engine starts:
-//     more and more of the game moves out of "manual" into code.
+//  3. The RULES live in ./rules/: flow.ts (the five phases),
+//     actions.ts (High Drama actions), duel.ts (duels).
+//     When the rules need a decision, they `ask()` a player: that
+//     creates a PROMPT, which the browser shows as buttons/selections.
+//  4. Manual tools (move any of your cards, wounds, renown…) always
+//     stay available: card abilities are resolved by the players,
+//     like at a real table. Cards beat the rulebook ("Golden Rule").
 // ─────────────────────────────────────────────────────────────
 import { randomUUID } from 'node:crypto';
 import { ALL_CARDS, CITY_DECK, LOCATION_IMAGES } from './cards.ts';
+import { STATS, stat, isCharacter, isBrute, type CardInstance } from './rules/stats.ts';
+import * as flow from './rules/flow.ts';
+import * as actions from './rules/actions.ts';
+import type { Duel } from './rules/duel.ts';
 import {
   LOCATIONS, PHASES,
-  type CardDef, type CardView, type DeckList, type GameAction, type GameView,
-  type LocationId, type LogEntry, type Phase, type PlayerZone, type ZoneRef,
+  type CardView, type DeckList, type GameAction, type GameView, type LocationId,
+  type LogEntry, type Phase, type PlayerZone, type PromptView, type ZoneRef,
 } from '../shared/types.ts';
 
-/** A physical card on the table (one copy). Server-only. */
-interface CardInstance {
-  uuid: string;        // random id per copy, so ids leak nothing
-  def: CardDef;
-  owner: string | null;      // whose deck it came from (null = City Deck)
-  controller: string | null; // who commands it now (recruiting a Mercenary sets this)
-  faceDown: boolean;
-  engaged: boolean;
-  wounds: number;
-}
+export type { CardInstance };
 
-interface PlayerState {
+export interface PlayerState {
   id: string;
   name: string;
   deck: DeckList;
   renown: number;
   connected: boolean;
   zones: Record<PlayerZone, CardInstance[]>;
+  panacheToday: number;      // Leader's Panache as modified by today's scheme
+}
+
+export interface Location {
+  id: LocationId; name: string; image?: string;
+  controller: string | null;
+  renown: number;
+  cards: CardInstance[];
+}
+
+/** A question for one player. `handle` runs when they answer. */
+export interface Prompt extends PromptView {
+  player: string;
+  waiting: string;                                       // what the OTHER player sees meanwhile
+  handle: (choice: string, uuids: string[]) => string | null; // error message, or null if OK
 }
 
 /** Where a card currently sits, resolved to the actual array. */
-interface Found { card: CardInstance; list: CardInstance[]; index: number; label: string }
+interface Found { card: CardInstance; list: CardInstance[]; label: string; zone?: PlayerZone; location?: Location; host?: CardInstance }
 
 const ZONE_LABEL: Record<PlayerZone, string> = {
   factionDeck: 'Faction Deck', approachDeck: 'Approach Deck', hand: 'hand',
   discard: 'discard pile', locker: 'The Locker', duelingLine: 'dueling line', home: 'Home',
 };
-const IN_PLAY: PlayerZone[] = ['home', 'duelingLine'];
+const HIDDEN_LABELS = ['hand', 'Faction Deck', 'Approach Deck', 'the City Deck'];
 
-function shuffle<T>(arr: T[]): void {
+export function shuffle<T>(arr: T[]): void {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -63,7 +76,14 @@ export class Game {
   phase: Phase = 'setup';
   day = 0;
   firstPlayer: string | null = null;
-  locations = LOCATIONS.map((l) => ({ ...l, image: LOCATION_IMAGES[l.name], controller: null as string | null, cards: [] as CardInstance[] }));
+  priority: string | null = null;   // whose turn it is in High Drama
+  passes = 0;                       // consecutive passes in High Drama
+  duel: Duel | null = null;
+  winner: string | null = null;
+  prompts: Prompt[] = [];
+  /** Today's approach choices, per player. */
+  today: Record<string, { scheme: CardInstance | null; character: CardInstance | null }> = {};
+  locations: Location[] = LOCATIONS.map((l) => ({ ...l, image: LOCATION_IMAGES[l.name], controller: null, renown: 0, cards: [] }));
   cityDeck: CardInstance[] = [];
   cityDiscard: CardInstance[] = [];
   log: LogEntry[] = [];
@@ -72,44 +92,44 @@ export class Game {
 
   get started() { return this.phase !== 'setup'; }
 
-  // ── Lobby ──────────────────────────────────────────────────
+  // ── Lobby & setup ──────────────────────────────────────────
 
   addPlayer(id: string, name: string, deck: DeckList): string | null {
     if (this.players.find((p) => p.id === id)) return null; // already seated (reconnect)
     if (this.players.length >= 2) return 'Game is full';
     const empty = () => ({ factionDeck: [], approachDeck: [], hand: [], discard: [], locker: [], duelingLine: [], home: [] });
-    this.players.push({ id, name, deck, renown: 0, connected: true, zones: empty() });
+    this.players.push({ id, name, deck, renown: 0, connected: true, zones: empty(), panacheToday: 0 });
     this.addLog(`${name} sits down with ${deck.name}.`);
     if (this.players.length === 2) this.setup();
     return null;
   }
 
+  make(id: string, owner: string | null): CardInstance {
+    const def = ALL_CARDS.get(id);
+    if (!def) throw new Error(`Unknown card ${id}`);
+    return { uuid: randomUUID(), def, owner, controller: owner, faceDown: false, engaged: false, wounds: 0, attachments: [], mods: {} };
+  }
+
   /** Rulebook "Game Setup". */
   private setup() {
-    const make = (id: string, owner: string | null): CardInstance => {
-      const def = ALL_CARDS.get(id);
-      if (!def) throw new Error(`Unknown card ${id}`);
-      return { uuid: randomUUID(), def, owner, controller: owner, faceDown: false, engaged: false, wounds: 0 };
-    };
     for (const p of this.players) {
-      p.zones.home.push(make(p.deck.leader, p.id));                   // Leader en garde at Home
-      p.zones.approachDeck = p.deck.approach.map((id) => make(id, p.id)); // not shuffled
-      p.zones.factionDeck = p.deck.faction.map((id) => make(id, p.id));
+      p.zones.home.push(this.make(p.deck.leader, p.id));                      // Leader en garde at Home
+      p.zones.approachDeck = p.deck.approach.map((id) => this.make(id, p.id)); // not shuffled
+      p.zones.factionDeck = p.deck.faction.map((id) => this.make(id, p.id));
       shuffle(p.zones.factionDeck);
     }
-    this.cityDeck = CITY_DECK.map((id) => make(id, null));
+    this.cityDeck = CITY_DECK.map((id) => this.make(id, null));
     shuffle(this.cityDeck);
-    this.firstPlayer = this.players[0].id;
-    this.addLog('Both captains have arrived. Day 1 begins.');
+    this.addLog('Both captains have arrived. No one holds the First Player Token yet.');
     this.day = 1;
-    this.enterPhase('dawn');
+    flow.startDay(this);
   }
 
   // ── Actions from browsers ──────────────────────────────────
 
   /** Returns an error message, or null if the action was applied. */
   handleAction(playerId: string, action: GameAction): string | null {
-    const me = this.players.find((p) => p.id === playerId);
+    const me = this.player(playerId);
     if (!me) return 'You are not a player in this game';
     if (action.type === 'chat') {
       const text = action.text.trim().slice(0, 300);
@@ -119,17 +139,23 @@ export class Game {
     if (!this.started) return 'Waiting for an opponent';
 
     switch (action.type) {
-      case 'moveCard': return this.moveCard(me, action.uuid, action.to, action.position ?? 'top', action.faceDown);
+      // ── Rules engine ──
+      case 'respond': {
+        const i = this.prompts.findIndex((p) => p.id === action.promptId && p.player === me.id);
+        if (i < 0) return 'That question has already been answered';
+        const prompt = this.prompts[i];
+        this.prompts.splice(i, 1);
+        const err = prompt.handle(action.choice, action.uuids ?? []);
+        if (err) this.prompts.splice(i, 0, prompt); // keep asking
+        return err;
+      }
+      case 'act': return actions.perform(this, me, action.action);
+
+      // ── Manual tools (always allowed: cards override the rules) ──
+      case 'moveCard': return this.manualMove(me, action.uuid, action.to, action.position ?? 'top', action.faceDown);
       case 'draw': {
-        const n = Math.max(1, Math.min(10, Math.floor(action.count)));
-        let drawn = 0;
-        for (let i = 0; i < n; i++) {
-          if (me.zones.factionDeck.length === 0) this.reshuffleDiscard(me);
-          const c = me.zones.factionDeck.shift();
-          if (!c) break;
-          me.zones.hand.push(c); drawn++;
-        }
-        this.addLog(`${me.name} draws ${drawn} card${drawn === 1 ? '' : 's'}.`);
+        const n = this.draw(me, Math.max(1, Math.min(10, Math.floor(action.count))));
+        this.addLog(`${me.name} draws ${n} card${n === 1 ? '' : 's'} (manual).`);
         return null;
       }
       case 'shuffle': {
@@ -154,12 +180,21 @@ export class Game {
       case 'wound': {
         const f = this.find(action.uuid);
         if (!f) return 'Card not found';
-        f.card.wounds = Math.max(0, f.card.wounds + Math.sign(action.delta));
-        this.addLog(`${me.name} ${action.delta > 0 ? 'adds a wound to' : 'removes a wound from'} ${this.name(f.card)} (${f.card.wounds}).`);
-        const resolve = f.card.def.resolve;
-        if (typeof resolve === 'number' && f.card.wounds >= resolve) {
-          this.addLog(`⚠ ${this.name(f.card)} has wounds ≥ Resolve and should be destroyed (sent to The Locker).`);
-        }
+        if (action.delta > 0) this.wound(f.card, 1, `${me.name} (manual)`);
+        else { f.card.wounds = Math.max(0, f.card.wounds - 1); this.addLog(`${me.name} removes a wound from ${this.name(f.card)} (${f.card.wounds}).`); }
+        return null;
+      }
+      case 'destroy': {
+        const f = this.find(action.uuid);
+        if (!f || !this.canTouch(me, f.card) || !isCharacter(f.card)) return 'You can only destroy your own characters';
+        this.destroy(f.card);
+        return null;
+      }
+      case 'statMod': {
+        const f = this.find(action.uuid);
+        if (!f || !STATS.includes(action.stat)) return 'Card not found';
+        f.card.mods[action.stat] = (f.card.mods[action.stat] ?? 0) + Math.sign(action.delta);
+        this.addLog(`${me.name} gives ${this.name(f.card)} ${action.delta > 0 ? '+1' : '−1'} ${action.stat} until Dusk.`);
         return null;
       }
       case 'renown': {
@@ -167,12 +202,19 @@ export class Game {
         this.addLog(`${me.name} ${action.delta > 0 ? 'gains' : 'loses'} 1 Renown (${me.renown}).`);
         return null;
       }
+      case 'locationRenown': {
+        const loc = this.location(action.location);
+        if (!loc) return 'Unknown location';
+        loc.renown = Math.max(0, loc.renown + Math.sign(action.delta));
+        this.addLog(`${me.name} ${action.delta > 0 ? 'adds a Renown to' : 'removes a Renown from'} ${loc.name} (${loc.renown}).`);
+        return null;
+      }
       case 'setController': {
-        const loc = this.locations.find((l) => l.id === action.location);
+        const loc = this.location(action.location);
         if (!loc) return 'Unknown location';
         loc.controller = action.player;
-        const who = this.players.find((p) => p.id === action.player)?.name;
-        this.addLog(who ? `${who} takes control of ${loc.name}.` : `${loc.name} becomes uncontrolled.`);
+        const who = this.player(action.player ?? '')?.name;
+        this.addLog(who ? `${who} takes control of ${loc.name} (manual).` : `${loc.name} becomes uncontrolled (manual).`);
         return null;
       }
       case 'recruit': {
@@ -180,84 +222,139 @@ export class Game {
         if (!f || f.card.owner !== null) return 'Only City cards can be recruited';
         if (f.card.controller && f.card.controller !== me.id) return 'Someone else controls that card';
         f.card.controller = f.card.controller ? null : me.id;
-        this.addLog(f.card.controller ? `${me.name} recruits ${f.card.def.name}.` : `${me.name} releases ${f.card.def.name}.`);
+        this.addLog(f.card.controller ? `${me.name} takes control of ${f.card.def.name} (manual).` : `${me.name} releases ${f.card.def.name}.`);
         return null;
       }
       case 'takeFirstPlayer': {
         this.firstPlayer = me.id;
-        this.addLog(`${me.name} takes the First Player Token.`);
+        this.addLog(`${me.name} takes the First Player Token (manual).`);
         return null;
       }
       case 'nextPhase': {
+        // Escape hatch: skip ahead if the automation ever gets stuck.
+        this.prompts = []; this.duel = null; this.priority = null;
+        this.addLog(`${me.name} skips to the next phase (manual).`);
         const i = PHASES.indexOf(this.phase);
-        if (i === PHASES.length - 1) {
-          if (this.day >= 5) { this.phase = 'finished'; this.addLog('End of Day 5: the game is over. Most Renown wins.'); return null; }
-          this.day++;
-          this.enterPhase('dawn');
-        } else {
-          this.enterPhase(PHASES[i + 1]);
-        }
+        if (i === PHASES.length - 1) flow.endDay(this); else flow.enterPhase(this, PHASES[i + 1]);
         return null;
       }
     }
   }
 
-  // ── Phase automation (the start of a rules engine) ─────────
+  // ── Prompts ────────────────────────────────────────────────
 
-  private enterPhase(phase: Phase) {
-    this.phase = phase;
-    const label = { dawn: 'Dawn', planning: 'Planning', highDrama: 'High Drama', plunder: 'Plunder', dusk: 'Dusk' }[phase as string];
-    this.addLog(`── Day ${this.day}: ${label} ──`);
+  ask(p: Omit<Prompt, 'id'>): void {
+    this.prompts = this.prompts.filter((x) => x.player !== p.player); // one question at a time per player
+    this.prompts.push({ ...p, id: randomUUID().slice(0, 8) });
+  }
+  promptFor(playerId: string) { return this.prompts.find((p) => p.player === playerId) ?? null; }
 
-    if (phase === 'dawn') {
-      // Rulebook: add one City Deck card to each location.
-      for (const loc of this.locations) {
-        if (this.cityDeck.length === 0) { this.cityDeck = this.cityDiscard; this.cityDiscard = []; shuffle(this.cityDeck); }
-        const c = this.cityDeck.shift();
-        if (c) { loc.cards.push(c); this.addLog(`${c.def.name} appears at ${loc.name}.`); }
-      }
-    }
-    if (phase === 'planning') {
-      this.addLog('Pick one scheme and one character from your Approach Deck (place them facedown at Home, then reveal). Then draw cards equal to your Panache.');
-    }
-    if (phase === 'plunder') {
-      this.addLog('Collect Renown for each location you control, then check victory.');
-    }
-    if (phase === 'dusk') {
-      // Rulebook Dusk steps, automated:
-      for (const loc of this.locations) {
-        loc.controller = null;                                  // locations become uncontrolled
-        for (const c of [...loc.cards]) {
-          if (c.controller === null) { this.cityDiscard.push(c); } // leftover City cards are discarded
-          else { this.controllerOf(c).zones.home.push(c); }      // characters (incl. recruited Mercenaries) return Home
-        }
-        loc.cards = [];
-      }
-      for (const p of this.players) {
-        for (const c of p.zones.home) c.engaged = false;        // everyone en garde
-        const schemes = p.zones.home.filter((c) => c.def.type === 'scheme');
-        p.zones.home = p.zones.home.filter((c) => c.def.type !== 'scheme');
-        p.zones.locker.push(...schemes);                        // schemes to The Locker
-      }
-      this.addLog('Dusk: locations cleared, characters return Home en garde, schemes go to The Locker. Discard down to your Leader\'s Panache.');
-    }
+  // ── Card helpers used by the rules ─────────────────────────
+
+  player(id: string | null) { return this.players.find((p) => p.id === id); }
+  opponentOf(id: string) { return this.players.find((p) => p.id !== id)!; }
+  location(id: string) { return this.locations.find((l) => l.id === id); }
+  /** Next player clockwise (2 players: the other one). */
+  nextPlayer(id: string) { const i = this.players.findIndex((p) => p.id === id); return this.players[(i + 1) % this.players.length].id; }
+
+  /** All characters a player has in play (Home + City locations). */
+  charactersOf(playerId: string): CardInstance[] {
+    const p = this.player(playerId)!;
+    return [...p.zones.home, ...this.locations.flatMap((l) => l.cards)].filter((c) => c.controller === playerId && isCharacter(c) && !c.faceDown);
+  }
+  leaderOf(playerId: string) { return this.charactersOf(playerId).find((c) => c.def.type === 'leader') ?? null; }
+  crewCount(playerId: string) { return this.charactersOf(playerId).filter((c) => !isBrute(c)).length; }
+
+  /** 'home' or a location id, for a card in play. */
+  whereIs(c: CardInstance): LocationId | 'home' | null {
+    const f = this.find(c.uuid);
+    if (!f) return null;
+    if (f.location) return f.location.id;
+    return f.zone === 'home' ? 'home' : null;
   }
 
-  // ── Moving cards ───────────────────────────────────────────
+  /** Take a card out of wherever it is (including from under a character). */
+  detach(c: CardInstance) {
+    const f = this.find(c.uuid);
+    if (f) f.list.splice(f.list.indexOf(c), 1);
+  }
 
-  private moveCard(me: PlayerState, uuid: string, to: ZoneRef, position: 'top' | 'bottom', faceDown?: boolean): string | null {
+  /** Move a card to a list, keeping its state (used for moving characters). */
+  relocate(c: CardInstance, dest: CardInstance[]) { this.detach(c); dest.push(c); }
+
+  homeOf(c: CardInstance) { return this.player(c.controller)!.zones.home; }
+
+  draw(p: PlayerState, n: number): number {
+    let drawn = 0;
+    for (let i = 0; i < n; i++) {
+      if (p.zones.factionDeck.length === 0) this.reshuffleDiscard(p);
+      const c = p.zones.factionDeck.shift();
+      if (!c) break;
+      p.zones.hand.push(c); drawn++;
+    }
+    return drawn;
+  }
+
+  reshuffleDiscard(p: PlayerState) {
+    if (p.zones.discard.length === 0) return;
+    p.zones.factionDeck.push(...p.zones.discard); p.zones.discard = [];
+    shuffle(p.zones.factionDeck);
+    this.addLog(`${p.name}'s Faction Deck ran out: their discard pile is shuffled into a new deck.`);
+  }
+
+  /** Send a card to the discard pile it belongs in (City cards → City discard). */
+  discard(c: CardInstance) {
+    this.detach(c);
+    this.resetCard(c);
+    if (c.owner === null) this.cityDiscard.push(c);
+    else this.player(c.owner)!.zones.discard.push(c);
+  }
+
+  toLocker(c: CardInstance) {
+    const who = this.player(c.owner ?? c.controller); // decide BEFORE reset clears the controller
+    this.detach(c);
+    this.resetCard(c);
+    if (who) who.zones.locker.push(c); else this.cityDiscard.push(c);
+  }
+
+  private resetCard(c: CardInstance) {
+    for (const a of [...c.attachments]) this.discard(a); // attachments follow their host out of play
+    c.engaged = false; c.wounds = 0; c.mods = {}; c.faceDown = false;
+    if (c.owner === null) c.controller = null;
+  }
+
+  /** Add wounds and destroy the character if wounds ≥ Resolve. */
+  wound(c: CardInstance, n: number, source: string) {
+    if (n <= 0) return;
+    c.wounds += n;
+    this.addLog(`${this.name(c)} suffers ${n} wound${n === 1 ? '' : 's'} (${c.wounds}/${stat(c, 'resolve')}) from ${source}.`);
+    if (isCharacter(c) && c.wounds >= stat(c, 'resolve')) this.destroy(c);
+  }
+
+  /** Rulebook: destroyed characters go to The Locker (Brutes: discard pile). */
+  destroy(c: CardInstance) {
+    const wasLeader = c.def.type === 'leader';
+    const controller = c.controller;
+    this.addLog(`💀 ${c.def.name} is destroyed.`);
+    if (this.duel) this.duel.pools[c.uuid] = 0;
+    if (isBrute(c)) this.discard(c); else this.toLocker(c);
+    if (wasLeader && controller) flow.checkAssassination(this);
+  }
+
+  // ── Manual moves ───────────────────────────────────────────
+
+  private manualMove(me: PlayerState, uuid: string, to: ZoneRef, position: 'top' | 'bottom', faceDown?: boolean): string | null {
     const f = this.find(uuid);
     if (!f) return 'Card not found';
     if (!this.canTouch(me, f.card)) return "That isn't your card";
 
-    // A card can only go to its controller's zones (or a location).
-    const owner = f.card.controller ? this.controllerOf(f.card) : null;
+    const owner = f.card.controller ? this.player(f.card.controller)! : null;
     let dest: CardInstance[]; let destLabel: string;
     if (to.kind === 'player') {
       if (!owner) return 'Recruit this City card before moving it to your zones';
       dest = owner.zones[to.zone]; destLabel = ZONE_LABEL[to.zone];
     } else if (to.kind === 'location') {
-      const loc = this.locations.find((l) => l.id === to.location)!;
+      const loc = this.location(to.location)!;
       dest = loc.cards; destLabel = loc.name;
     } else if (to.kind === 'cityDeck') {
       if (f.card.owner) return 'Only City cards go to the City Deck';
@@ -267,60 +364,51 @@ export class Game {
       dest = this.cityDiscard; destLabel = 'the City discard';
     }
 
-    // Was it visible to the opponent before the move? Decides what the log may say.
-    const wasPublic = this.isPublic(f);
-    f.list.splice(f.index, 1);
-    const leavingPlay = to.kind === 'player' && !IN_PLAY.includes(to.zone);
-    if (leavingPlay) { f.card.engaged = false; f.card.wounds = 0; }
-    if (f.card.owner === null && to.kind !== 'player' && to.kind !== 'location') f.card.controller = null; // back to the city
+    const wasPublic = !f.card.faceDown && !HIDDEN_LABELS.includes(f.label);
+    this.detach(f.card);
+    const inPlay = to.kind === 'location' || (to.kind === 'player' && (to.zone === 'home' || to.zone === 'duelingLine'));
+    if (!inPlay) { const keep = f.card.faceDown; this.resetCard(f.card); f.card.faceDown = keep; if (owner && f.card.owner === null && to.kind === 'player') f.card.controller = owner.id; }
     if (faceDown !== undefined) f.card.faceDown = faceDown;
     else if (to.kind === 'player' && ['discard', 'locker', 'duelingLine'].includes(to.zone)) f.card.faceDown = false;
-    // Decks are drawn from index 0, so "top" of a deck means the front of the array.
     const isDeck = (to.kind === 'player' && to.zone === 'factionDeck') || to.kind === 'cityDeck';
     if (isDeck && position === 'top') dest.unshift(f.card); else dest.push(f.card);
 
-    const nowPublic = this.isPublic(this.find(uuid)!);
-    const what = wasPublic || nowPublic ? f.card.def.name : 'a card';
-    this.addLog(`${me.name} moves ${what} from ${f.label} to ${destLabel}.`);
+    const nowPublic = !f.card.faceDown && !HIDDEN_LABELS.includes(destLabel);
+    this.addLog(`${me.name} moves ${wasPublic || nowPublic ? f.card.def.name : 'a card'} from ${f.label} to ${destLabel}.`);
     return null;
   }
 
-  private reshuffleDiscard(p: PlayerState) {
-    if (p.zones.discard.length === 0) return;
-    p.zones.factionDeck = p.zones.discard; p.zones.discard = [];
-    shuffle(p.zones.factionDeck);
-    this.addLog(`${p.name}'s Faction Deck ran out; their discard pile is shuffled into a new deck.`);
-  }
-
-  // ── Hidden information ─────────────────────────────────────
-
-  /** Could the OTHER player see this card where it currently is? */
-  private isPublic(f: Found): boolean {
-    if (f.card.faceDown) return false;
-    return !['hand', 'Faction Deck', 'Approach Deck', 'the City Deck'].includes(f.label);
-  }
+  // ── Views (hidden information) ─────────────────────────────
 
   /** Build the filtered state a specific viewer is allowed to see. */
   viewFor(viewerId: string | null): GameView {
-    const show = (c: CardInstance, visible: boolean): CardView => ({
-      uuid: c.uuid, owner: c.owner, controller: c.controller, faceDown: c.faceDown, engaged: c.engaged, wounds: c.wounds,
-      def: visible ? c.def : undefined,
-    });
-    // A face-up card in a public place is visible to all; facedown only to its owner.
+    const show = (c: CardInstance, visible: boolean): CardView => {
+      const v: CardView = { uuid: c.uuid, owner: c.owner, controller: c.controller, faceDown: c.faceDown, engaged: c.engaged, wounds: c.wounds };
+      if (!visible) return v;
+      v.def = c.def;
+      if (c.attachments.length) v.attachments = c.attachments.map((a) => show(a, true));
+      if (isCharacter(c)) v.stats = Object.fromEntries(STATS.map((s) => [s, stat(c, s)]));
+      if (Object.keys(c.mods).length) v.mods = c.mods;
+      return v;
+    };
+    // A face-up card in a public place is visible to all; facedown only to its controller.
     const pub = (c: CardInstance) => show(c, !c.faceDown || c.controller === viewerId);
+    const me = this.player(viewerId);
+    const prompt = me ? this.promptFor(me.id) : null;
+    const others = this.prompts.filter((p) => p.player !== viewerId);
 
     return {
       id: this.id,
-      you: this.players.some((p) => p.id === viewerId) ? viewerId : null,
-      phase: this.phase, day: this.day, firstPlayer: this.firstPlayer,
+      you: me ? me.id : null,
+      phase: this.phase, day: this.day, firstPlayer: this.firstPlayer, priority: this.priority, winner: this.winner,
       players: this.players.map((p) => {
         const mine = p.id === viewerId;
         return {
           id: p.id, name: p.name, renown: p.renown, connected: p.connected,
           zones: {
             hand: p.zones.hand.map((c) => show(c, mine)),
-            factionDeck: p.zones.factionDeck.map((c) => show(c, false)), // nobody sees deck order
-            approachDeck: p.zones.approachDeck.map((c) => show(c, mine)), // you pick from it
+            factionDeck: p.zones.factionDeck.map((c) => show(c, false)),
+            approachDeck: p.zones.approachDeck.map((c) => show(c, mine)),
             discard: p.zones.discard.map(pub),
             locker: p.zones.locker.map(pub),
             duelingLine: p.zones.duelingLine.map(pub),
@@ -328,43 +416,52 @@ export class Game {
           },
         };
       }),
-      locations: this.locations.map((l) => ({ id: l.id, name: l.name, image: l.image, controller: l.controller, cards: l.cards.map(pub) })),
+      locations: this.locations.map((l) => ({ id: l.id, name: l.name, image: l.image, renown: l.renown, controller: l.controller, cards: l.cards.map(pub) })),
       cityDeck: this.cityDeck.map((c) => show(c, false)),
       cityDiscard: this.cityDiscard.map(pub),
       log: this.log.slice(-200),
+      prompt: prompt ? {
+        id: prompt.id, title: prompt.title, text: prompt.text, buttons: prompt.buttons, select: prompt.select,
+        reveal: prompt.reveal,
+      } : null,
+      waitingOn: !prompt && others.length ? others.map((p) => p.waiting).join(' · ') : null,
+      actions: me ? actions.available(this, me) : [],
+      duel: this.duel ? {
+        challenger: this.duel.challenger.uuid, target: this.duel.target.uuid, stat: this.duel.stat, stage: this.duel.stage,
+        round: this.duel.round, active: this.duel.active?.uuid ?? null, pools: this.duel.pools, gambles: this.duel.gambles,
+        played: this.duel.played,
+      } : null,
     };
   }
 
-  // ── Helpers ────────────────────────────────────────────────
+  // ── Lookup ─────────────────────────────────────────────────
 
-  private find(uuid: string): Found | null {
+  find(uuid: string): Found | null {
+    const inList = (list: CardInstance[], base: Omit<Found, 'card' | 'list'>): Found | null => {
+      for (const c of list) {
+        if (c.uuid === uuid) return { ...base, card: c, list };
+        const a = c.attachments.find((x) => x.uuid === uuid);
+        if (a) return { ...base, card: a, list: c.attachments, host: c, label: `under ${c.def.name}` };
+      }
+      return null;
+    };
     for (const p of this.players) {
       for (const zone of Object.keys(p.zones) as PlayerZone[]) {
-        const i = p.zones[zone].findIndex((c) => c.uuid === uuid);
-        if (i >= 0) return { card: p.zones[zone][i], list: p.zones[zone], index: i, label: ZONE_LABEL[zone] };
+        const r = inList(p.zones[zone], { label: ZONE_LABEL[zone], zone });
+        if (r) return r;
       }
     }
-    for (const l of this.locations) {
-      const i = l.cards.findIndex((c) => c.uuid === uuid);
-      if (i >= 0) return { card: l.cards[i], list: l.cards, index: i, label: l.name };
-    }
-    const i = this.cityDeck.findIndex((c) => c.uuid === uuid);
-    if (i >= 0) return { card: this.cityDeck[i], list: this.cityDeck, index: i, label: 'the City Deck' };
-    const j = this.cityDiscard.findIndex((c) => c.uuid === uuid);
-    if (j >= 0) return { card: this.cityDiscard[j], list: this.cityDiscard, index: j, label: 'the City discard' };
-    return null;
+    for (const l of this.locations) { const r = inList(l.cards, { label: l.name, location: l }); if (r) return r; }
+    return inList(this.cityDeck, { label: 'the City Deck' }) ?? inList(this.cityDiscard, { label: 'the City discard' });
   }
 
   /** You may handle your own cards and shared City cards. */
-  private canTouch(me: PlayerState, c: CardInstance) { return c.controller === null || c.controller === me.id; }
-  private controllerOf(c: CardInstance) { return this.players.find((p) => p.id === c.controller)!; }
-  private name(c: CardInstance) { return c.faceDown ? 'a facedown card' : c.def.name; }
-  private addLog(text: string) { this.log.push({ time: Date.now(), kind: 'game', text }); }
+  canTouch(me: PlayerState, c: CardInstance) { return c.controller === null || c.controller === me.id; }
+  name(c: CardInstance) { return c.faceDown ? 'a facedown card' : c.def.name; }
+  addLog(text: string) { this.log.push({ time: Date.now(), kind: 'game', text }); }
 
   setConnected(id: string, connected: boolean) {
-    const p = this.players.find((x) => x.id === id);
+    const p = this.player(id);
     if (p && p.connected !== connected) { p.connected = connected; this.addLog(`${p.name} ${connected ? 'reconnected' : 'disconnected'}.`); }
   }
 }
-
-export type { LocationId };

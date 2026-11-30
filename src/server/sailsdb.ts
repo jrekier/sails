@@ -71,6 +71,18 @@ export function cleanText(html: string | null | undefined): string | undefined {
   return s.replace(/\n/g, ' ').replace(/(<br>\s*){3,}/g, '<br><br>').trim();
 }
 
+/**
+ * Keywords like "Brute", "Negotiable", "Wealth" open a line of rules text,
+ * often followed by reminder text in italics. We look for them at the
+ * start of the text or right after a line break.
+ */
+const KEYWORDS = ['Brute', 'Negotiable', 'Wealth', 'Unlimited'];
+export function keywordsOf(text: string | undefined): string[] {
+  if (!text) return [];
+  const lines = text.split(/<br>|<hr>/).map((l) => l.replace(/<[^>]+>/g, '').trim());
+  return KEYWORDS.filter((k) => lines.some((l) => new RegExp(`^${k}\\b`).test(l)));
+}
+
 export function toCardDef(c: SailsCard): CardDef {
   const type = cardType(c);
   const def: CardDef = {
@@ -89,6 +101,8 @@ export function toCardDef(c: SailsCard): CardDef {
     resolve: stat(c.resolve), combat: stat(c.combat), finesse: stat(c.finesse), influence: stat(c.influence),
     riposte: stat(c.riposte), parry: stat(c.parry), thrust: stat(c.thrust),
   };
+  const keywords = keywordsOf(def.text);
+  if (keywords.length) def.keywords = keywords;
   if (type === 'leader') { def.panache = stat(c.panache); def.crewCap = stat(c.crew_cap as string); }
   if (type === 'scheme') { def.initiative = stat(c.initiative); def.panacheMod = stat(c.panache); }
   // Drop empty fields to keep the data file small.

@@ -9,17 +9,24 @@ const TYPE_LABEL: Record<string, string> = {
   mercenary: 'Mercenary', event: 'Event', location: 'Location',
 };
 
-export function Card({ card, onClick, mine, small }: {
+export function Card({ card, onClick, mine, small, selectable, picked, active }: {
   card: CardView; onClick?: () => void; mine?: boolean; small?: boolean;
+  selectable?: boolean; picked?: boolean; active?: boolean;
 }) {
   const d = card.def;
   const [broken, setBroken] = useState(false);
   const showArt = d?.image && !broken;
   const classes = ['card', small && 'small', card.engaged && 'engaged', !d && 'back', showArt && 'art',
-    card.faceDown && d && 'facedown-known', d?.type, mine === false && 'theirs'].filter(Boolean).join(' ');
+    card.faceDown && d && 'facedown-known', d?.type, mine === false && 'theirs',
+    selectable && 'selectable', picked && 'picked', active && 'dueling'].filter(Boolean).join(' ');
 
   return (
     <div className="card-slot" data-engaged={card.engaged || undefined}>
+      {card.attachments && card.attachments.length > 0 && (
+        <div className="attached" title={card.attachments.map((a) => a.def?.name).join(', ')}>
+          {card.attachments.map((a) => <span key={a.uuid}>{a.def?.name}</span>)}
+        </div>
+      )}
       <button className={classes} onClick={onClick} title={d ? `${d.name}${d.title ? ` · ${d.title}` : ''}` : 'Hidden card'}>
         {!d ? <span className="back-mark">⚓</span>
           : showArt ? <img src={d.image} alt={d.name} loading="lazy" draggable={false} onError={() => setBroken(true)} />

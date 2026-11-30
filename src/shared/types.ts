@@ -36,6 +36,7 @@ export interface CardDef {
   text?: string;        // rules text; may contain <b>, <i> and <br> only
   cost?: Stat;          // wealth cost
   wealth?: boolean;     // counts double when discarded to pay
+  keywords?: string[];  // Brute, Negotiable, Wealth, ... (read from the rules text)
   // character stats
   resolve?: Stat;
   combat?: Stat;
@@ -95,7 +96,12 @@ export interface CardView {
   faceDown: boolean;
   engaged: boolean;
   wounds: number;
+  attachments?: CardView[];      // equipped cards
+  stats?: Partial<Record<StatName, number>>; // current values incl. attachments & modifiers (characters only)
+  mods?: Partial<Record<StatName, number>>;  // manual modifiers for this Day
 }
+
+export type StatName = 'resolve' | 'combat' | 'finesse' | 'influence';
 
 export interface PlayerView {
   id: string;
@@ -109,6 +115,7 @@ export interface LocationView {
   id: LocationId;
   name: string;
   image?: string;
+  renown: number;            // Renown tokens sitting on this location
   controller: string | null;
   cards: CardView[];
 }
@@ -126,6 +133,58 @@ export interface GameView {
   cityDeck: CardView[];
   cityDiscard: CardView[];
   log: LogEntry[];
+  priority: string | null;   // whose turn it is in High Drama
+  prompt: PromptView | null; // what the server is asking YOU right now
+  waitingOn: string | null;  // e.g. "Waiting for Bob to respond to the challenge"
+  actions: AvailableAction[]; // what you may do right now (High Drama)
+  duel: DuelView | null;
+  winner: string | null;     // player id, or 'draw'
+}
+
+// ── Prompts: the server asking a player to decide something ──
+
+export interface PromptButton { id: string; label: string; primary?: boolean; disabled?: boolean }
+export interface PromptView {
+  id: string;
+  title: string;
+  text?: string;               // may contain <b>/<i>/<br> (already cleaned)
+  buttons: PromptButton[];
+  select?: { uuids: string[]; min: number; max: number }; // cards you may pick
+  reveal?: CardView[];         // cards shown inside the prompt (e.g. gambled cards)
+}
+
+// ── High Drama actions ───────────────────────────────────────
+
+export type HDAction =
+  | { kind: 'move'; performer: string; to: LocationId | 'home' }
+  | { kind: 'claim'; performer: string }
+  | { kind: 'challenge'; performer: string; target: string }
+  | { kind: 'recruit'; target: string }
+  | { kind: 'equip'; performer: string; target: string }
+  | { kind: 'playBrute'; target: string }
+  | { kind: 'playRisk'; target: string }
+  | { kind: 'useAbility'; target: string }
+  | { kind: 'pass' };
+
+export interface AvailableAction {
+  label: string;
+  card: string | null;     // which card's menu shows it (null = the prompt bar)
+  action: HDAction;
+  disabled?: string;       // reason, if shown but not possible (e.g. can't afford)
+}
+
+// ── Duels ────────────────────────────────────────────────────
+
+export interface DuelView {
+  challenger: string;      // card uuids
+  target: string;
+  stat: StatName;
+  stage: 'response' | 'round' | 'resolve';
+  round: number;
+  active: string | null;   // whose round it is (card uuid)
+  pools: Record<string, number>;   // threat per participant
+  gambles: Record<string, number>; // gambles used per participant
+  played: { uuid: string; riposte: number; parry: number; thrust: number; lethal: boolean } | null;
 }
 
 export interface LobbyGame { id: string; host: string; players: string[]; started: boolean }
@@ -145,4 +204,11 @@ export type GameAction =
   | { type: 'recruit'; uuid: string }   // take (or release) control of a City card
   | { type: 'takeFirstPlayer' }
   | { type: 'nextPhase' }
-  | { type: 'chat'; text: string };
+  | { type: 'chat'; text: string }
+  // rules engine
+  | { type: 'respond'; promptId: string; choice: string; uuids?: string[] }
+  | { type: 'act'; action: HDAction }
+  // more manual tools
+  | { type: 'locationRenown'; location: LocationId; delta: number }
+  | { type: 'statMod'; uuid: string; stat: StatName; delta: number }
+  | { type: 'destroy'; uuid: string };

@@ -66,6 +66,12 @@ check(byName('Aja').type === 'character' && byName('Aja').influence === '-', 'Ap
 check(byName('Adrift in the Wind').type === 'scheme' && byName('Adrift in the Wind').initiative === 65 && byName('Adrift in the Wind').panacheMod === 0, 'Scheme Initiative and Panache modifier');
 check(byName('Burnished Cuirass').type === 'attachment' && byName('Burnished Cuirass').resolve === '+1', 'City attachment keeps "+1" modifier');
 check(byName('Base City 1').type === 'mercenary', 'City Deck character becomes a Mercenary');
+
+// keyword detection (real SailsDB text style)
+const { keywordsOf } = await import('../src/server/sailsdb.ts');
+check(keywordsOf('Negotiable <i>(You may parley when paying for this card.)</i><br><br><b>City Action:</b> x').join() === 'Negotiable', 'Keyword Negotiable detected');
+check(keywordsOf('Brute <i>(Brutes do not count against your Crew Cap)</i>').join() === 'Brute', 'Keyword Brute detected');
+check(keywordsOf('While you have a character with Brute at the location').length === 0, 'A keyword mentioned mid-sentence is ignored');
 check(byName('Aja').deck === 'approach' && byName('A Costly Accord').deck === 'faction', 'Each card remembers which deck it belongs to');
 check(!byName('Yevgeni').text.includes('<script>') && byName('Yevgeni').text.includes('&lt;script&gt;') && byName('Yevgeni').text.includes('<b>Reaction:</b>'),
   'Rules text: <b> kept, <script> neutralised');

@@ -11,4 +11,4 @@ npm test
 
 Start with [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
-Status: a manual-mode 2-player table with real cards and art from SailsDB. Load your own deck with a SailsDB deck link.
+Status: 2-player table with real cards and art from SailsDB. The turn structure, actions, costs, duels and victory are automated; card texts are resolved by the players. Load your own deck with a SailsDB deck link.

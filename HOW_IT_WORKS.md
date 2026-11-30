@@ -8,7 +8,7 @@ A guided tour of the code, in the order you'd want to read it.
 npm install
 npm run dev        # open http://localhost:5173 in two browser windows (one private) to play yourself
 npm run import-cards   # download the real cards from SailsDB (needs internet)
-npm test           # 46 automated checks
+npm test           # ~110 automated checks across 3 test files
 ```
 
 For production: `npm run build && npm start`, then open http://localhost:3001.
@@ -38,7 +38,11 @@ This is the same design as Jigoku and Doomtown Online (the "throneteki" family).
 | File | What it is |
 |---|---|
 | `src/shared/types.ts` | **Start here.** The contract between server and browser: what a card looks like, what zones exist, what actions you can send. Both sides import it, so TypeScript catches mismatches. |
-| `src/server/Game.ts` | **The referee.** It holds the state, applies actions, runs phase automation and builds each player's filtered view. |
+| `src/server/Game.ts` | **The referee.** It holds the state, the prompts and the manual tools, and builds each player's filtered view. |
+| `src/server/rules/flow.ts` | **The Day**: Dawn → Planning → High Drama → Plunder → Dusk, step by step, plus the victory checks. |
+| `src/server/rules/actions.ts` | **High Drama actions**: works out what you may do (Move, Claim, Challenge, Recruit, Equip…) and carries it out, including paying costs. |
+| `src/server/rules/duel.ts` | **Duels**: accept/refuse/intervene, rounds, gambling, Riposte → Parry → Thrust, threat and wounds. |
+| `src/server/rules/stats.ts` | Small helpers: current stats (printed + attachments + modifiers), keywords, combat values. |
 | `src/server/index.ts` | The lobby and the connections (Socket.IO). It receives actions and broadcasts the new state. |
 | `src/server/cards.ts` | The card database: loads `data/cards.json` (real cards from SailsDB), or invented placeholders if it's missing. Also builds a quick test deck per Leader. |
 | `src/server/sailsdb.ts` | **Adapter** that translates SailsDB's data format into ours, and loads decks from SailsDB links. |
@@ -46,7 +50,8 @@ This is the same design as Jigoku and Doomtown Online (the "throneteki" family).
 | `src/client/App.tsx` | Keeps the latest state from the server and shows either the lobby or the board. |
 | `src/client/components/Board.tsx` | Draws the table and the card menus. |
 | `src/client/components/Card.tsx` | Draws one card (text and stats for now; artwork later). |
-| `test/two-players.ts` | Starts a real server, plays as Alice and Bob, and checks that the rules and the hidden information hold. |
+| `test/rules.ts` | 70 checks of the rules engine with exact numbers (planning, moves, claims, duels, costs, victory). |
+| `test/two-players.ts` | Starts a real server, plays as Alice and Bob over the network, and checks prompts and hidden information. |
 | `test/sailsdb.ts` | Runs a fake SailsDB and checks the importer, the City Deck and deck links. |
 
 ## Key concepts, explained once
@@ -71,28 +76,50 @@ SailsDB (sailsdb.onrender.com) is the official card database. Its backend has a 
 - **Rules text is HTML**, so the adapter keeps only `<b>`, `<i>`, `<br>` and `<hr>` and escapes everything else. Never put text from another site into your page without cleaning it.
 - **The City Deck** has 30 numbered slots. The base set fills them, then the 2024 and 2026 City Updates replace some slots, applied in that order. Set the `CITY_UPDATES` environment variable to change which updates count.
 
-## Manual mode now, automation later
+## The rules engine
 
-Right now the game is like playing at a real table: the app tracks everything and hides what should be hidden, but **you** apply the rules. You move cards, add wounds and claim locations yourself.
+The game now runs the rulebook's structure itself. The card **texts** are still resolved by the players, as at a real table.
 
-A few rules are already automated, so you can see what automation looks like (`Game.enterPhase`):
+**What's automated**
+- **Dawn**: one City card on each location.
+- **Planning**: both players secretly pick a scheme and a character. Both are revealed, Initiative decides the First Player (ties pass the token; on Day 1 a tie is random), characters muster, the Crew Cap is checked, and each player in turn resolves their scheme (by hand) and presses Done. Then everyone draws their Leader's Panache plus the scheme's modifier.
+- **High Drama**: one action per turn, clockwise, starting with the First Player. The phase ends when everyone passes in a row, and you may act again after passing. Actions:
+  - **Move**: from Home it's free; between City locations, or back Home, it engages. Engaged characters can't use Move.
+  - **Claim**: engages. Sums the Influence of everyone's characters there; you need strictly more, so a tie fails.
+  - **Challenge**: engages, then starts a duel (see below).
+  - **Recruit** a Mercenary: pay its cost. It joins you en garde at that location, and the Crew Cap is checked.
+  - **Equip** an attachment from hand or from the City: pay its cost. A character can have only one Armor, one Attire and one Weapon.
+  - **Bring a Brute into play** from hand.
+  - **Play a Risk** for its Action, or **use a card's Action**: this spends your turn, and you resolve the text yourself.
+  - **Pass.**
+- **Paying costs**: pick cards from your hand to discard. Each is worth 1; Wealth cards are worth 2 and go to The Locker. Negotiable cards offer **Parley** buttons: engage one of your en garde non-Mercenary characters there to lower the cost by their Influence. You can always Cancel.
+- **Duels**: the target Accepts, Refuses (taking wounds equal to the challenger's Combat) or Intervenes. Each round, play a combat card from hand or **gamble** (top 2 of your Faction Deck: play one, sink the other; at most your Finesse per duel). Values resolve Riposte → Parry → Thrust, leftover threat becomes wounds capped by the adversary's stat (Restricted Hostilities), and the duel ends when no threat is left. Before resolving, you can adjust the values and mark **Lethal**; that's where Techniques and Maneuvers go.
+- **Plunder**: Dominance check first, then each player takes the Renown tokens on locations they control. Players add conditional Renown by hand and press Continue. Then the Economic check (7+) and the Day 5 check with its tiebreakers.
+- **Dusk**: locations become uncontrolled, everyone returns Home en garde, leftover City cards and Brutes are discarded, schemes go to The Locker, Day-long modifiers end, and everyone discards down to the Leader's printed Panache. Renown left on locations stays.
+- **Destruction**: wounds ≥ Resolve sends the character to The Locker (Brutes go to the discard pile), and its attachments are discarded. If only one Leader is left in play, that player wins by Assassination.
 
-- **Dawn** deals one City card to each location.
-- **Dusk** clears control, sends everyone Home en garde, discards leftover City cards and sends schemes to The Locker.
-- **Wounds ≥ Resolve** puts a warning in the log.
+**How a decision works: prompts.** When the rules need a choice, the server calls `g.ask({...})` with a title, buttons, maybe cards to select, and a `handle` function. The browser shows that in the bar at the bottom, and the cards you may pick glow. When you answer, `handle` runs and the game continues. The other player sees "Waiting for…".
 
-Making the game smarter means moving more rules into that kind of code, one at a time. Good next candidates:
+**How actions work: the list is the rule.** `actions.available()` computes every legal action for the player whose turn it is. The browser shows them in the card menus, and `perform()` refuses anything not in that list. The rules check is written once, in one place.
 
-1. **Planning**: auto-draw Panache, compare scheme Initiative and hand out the First Player Token.
-2. **Plunder**: auto-award Renown for controlled locations and check the three victory conditions.
-3. **Turn order in High Drama**: whose action it is, and passing.
-4. **Duels**: threat pools and Riposte, Parry and Thrust resolution. This is the big one.
-5. **Card abilities**: one by one, like Jigoku's `server/game/cards/` folder.
+**Manual tools still work.** For card effects, tap a card and open **Manual tools**: wounds, stat modifiers until Dusk, engage/ready, move anywhere, destroy, Renown on locations (★ − / +), and Skip phase if the game ever gets stuck.
 
-## Bugs found while building (and what they teach)
+### Rulebook gaps: how we read them
+These are spots where the rulebook isn't explicit. If they're wrong, each one is a small change:
+1. **Adjacency**: The Docks and The Grand Bazaar are *not* adjacent (only through The Forums). Every Home touches all three.
+2. **Accepting a challenge**: the target starts with threat equal to the challenger's stat.
+3. **Refusing** ends the challenge, with no duel.
+4. **A second Armor, Attire or Weapon** destroys the old one, not the new one.
+5. **Recruiting** doesn't need an en garde character, only one of yours at that location.
+6. **The Challenge action uses Combat.** Card effects that issue Finesse or Influence challenges are handled with the manual tools for now.
+7. **Initiative tie with a token holder**: the token passes to the next player clockwise (in 2 players, the other player).
+8. **Round 1 of a duel** requires a card; if you have none and can't gamble, you may play nothing.
+
+## Bugs found while building## Bugs found while building (and what they teach)
 
 - **Express 5 changed its wildcard route** from `'*'` to `'/{*any}'`, so the production server crashed at startup. Lesson: major version upgrades break things, so run the real build, not just dev mode.
 - **The deck dropdown was empty.** The server sent the deck list the moment the socket connected, before React was listening for it. The fix is a `hello` handshake: the page asks for data once it's ready.
+- **A UI test that clicked the wrong thing.** The scripted browser looked for the word "Done" and also matched it inside the instructions text. Lesson: in tests, target the *button*, not any text.
 - **A test that froze forever.** The test hosted a fake SailsDB and then ran the importer with a *blocking* call, which froze the very process that had to answer the importer. Lesson: a process can't block while waiting on itself, so use the async version.
 - **Blank page in the game.** A `useEffect` written as `() => el.scrollIntoView()` returned a value, and new Chrome versions make that a Promise. React expects an effect to return nothing or a cleanup function, so it crashed. Adding braces, `() => { ... }`, fixed it.
 

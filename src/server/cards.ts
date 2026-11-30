@@ -75,8 +75,10 @@ function loadPlaceholders() {
     for (let i = 0; i < 20; i++) {
       const isAtt = i % 4 === 0;
       const id = add({ id: `${prefix}-fc-${i}`, name: isAtt ? `${faction} Blade ${i}` : `${faction} Maneuver ${i}`,
-        type: isAtt ? 'attachment' : 'risk', faction, cost: i % 3, wealth: i % 7 === 0,
-        riposte: i % 3, parry: (i + 1) % 4, thrust: 1 + (i % 3), text: isAtt ? '+1 Combat.' : 'Placeholder risk.' });
+        type: isAtt ? 'attachment' : 'risk', faction, cost: i % 3, keywords: i % 7 === 0 ? ['Wealth'] : undefined,
+        traits: isAtt ? ['Weapon'] : undefined, combat: isAtt ? '+1' : undefined,
+        riposte: i % 3, parry: (i + 1) % 4, thrust: 1 + (i % 3),
+        text: isAtt ? '+1 Combat.' : i % 5 === 1 ? '<b>Action:</b> Placeholder action.' : 'Placeholder risk.' });
       factionCards.push(id, id);
     }
     return { name: `${faction} starter (placeholder)`, leader, approach, faction: factionCards };
@@ -84,7 +86,8 @@ function loadPlaceholders() {
   SAMPLE_DECKS = [buildFaction('Castille', 'cas'), buildFaction('Vodacce', 'vod')];
   for (let i = 0; i < 15; i++) {
     CITY_DECK.push(add({ id: `city-merc-${i}`, name: `Hired Sword ${i + 1}`, type: 'mercenary', traits: ['Mercenary'],
-      cost: 1 + (i % 4), resolve: 2, combat: 1 + (i % 3), finesse: 1, influence: i % 2 }));
+      cost: 1 + (i % 4), resolve: 2, combat: 1 + (i % 3), finesse: 1, influence: i % 2,
+      keywords: i % 2 ? ['Negotiable'] : undefined, text: i % 2 ? 'Negotiable <i>(You may parley when paying for this card.)</i>' : undefined }));
     CITY_DECK.push(add({ id: `city-event-${i}`, name: `City Event ${i + 1}`, type: 'event',
       text: 'Placeholder event: affects only this location.' }));
   }
