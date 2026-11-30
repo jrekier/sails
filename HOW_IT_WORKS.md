@@ -66,6 +66,16 @@ This is the same design as Jigoku and Doomtown Online (the "throneteki" family).
 
 **React's one-way flow.** The browser never edits the game state. It sends an action and waits. When the new state arrives, React redraws whatever changed.
 
+## The table layout
+
+The board follows the official Learn to Play layout, styled after Jigoku's online table:
+- **Your mat** (stitched leather with printed slots): Approach Deck on the **left** of your Home, then the Faction Deck, discard pile and The Locker on the **right**. Your opponent sits across from you, so their mat is mirrored.
+- **The City** runs between you: City Deck, The Docks, The Forums, The Grand Bazaar, City discard. Each location is a mat washed in its card's art, with a banner showing who controls it and its Renown coins. Your opponent's characters sit above the banner, the City card in the middle, yours below.
+- **Sidebar**: a plaque per player (Renown, cards in hand, Crew vs Crew Cap, the ⚓ First Player token), plus the Day 1–5 and phase tracker.
+- **Phase panel** (top right): whatever the server is asking you, your action prompt, or the duel scoreboard. Chat and the log are below it.
+- **Hand**: fanned at the bottom; hover to lift it. The **Approach Deck** opens as a drawer when you tap its slot, and opens by itself during Planning.
+- Card size follows your window height (`--ch` in `styles.css`). On phones, the layout stacks vertically and the phase panel docks at the bottom.
+
 ## Real cards: SailsDB
 
 SailsDB (sailsdb.onrender.com) is the official card database. Its backend has a public JSON API, which we found by reading the site's own JavaScript: `sailsdb-backend.onrender.com/api/cards`, `/api/cards/<id>` and `/api/decks/<id>`.
