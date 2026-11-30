@@ -18,6 +18,8 @@ export function App() {
   const [decks, setDecks] = useState<{ index: number; name: string }[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [connected, setConnected] = useState(socket.connected);
+  const [source, setSource] = useState('');
+  const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
     const handlers: Record<string, (...args: any[]) => void> = {
@@ -25,6 +27,8 @@ export function App() {
       disconnect: () => setConnected(false),
       'lobby:list': setLobby,
       'lobby:decks': setDecks,
+      'lobby:source': setSource,
+      'lobby:status': setStatus,
       'game:state': setGame,
       'game:left': () => setGame(null),
       'error:message': (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); },
@@ -42,7 +46,7 @@ export function App() {
       {game ? (
         <Board game={game} send={send} onLeave={() => socket.emit('game:leave')} />
       ) : (
-        <Lobby games={lobby} decks={decks} />
+        <Lobby games={lobby} decks={decks} source={source} status={status} />
       )}
       {toast && <div className="toast">{toast}</div>}
     </>

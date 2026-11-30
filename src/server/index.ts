@@ -16,8 +16,12 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import { Game } from './Game.ts';
-import { SAMPLE_DECKS } from './cards.ts';
-import type { GameAction, LobbyGame } from '../shared/types.ts';
+import { CARD_SOURCE, SAMPLE_DECKS, registerCards } from './cards.ts';
+import { fetchDeck } from './sailsdb.ts';
+import type { DeckList, GameAction, LobbyGame } from '../shared/types.ts';
+
+/** A deck choice from the lobby: a starter deck number, or a SailsDB link. */
+type DeckChoice = number | string;
 
 const PORT = Number(process.env.PORT ?? 3001);
 const app = express();
@@ -56,6 +60,7 @@ io.on('connection', (socket: Socket) => {
   socket.on('hello', () => {
     socket.emit('lobby:list', lobbyList());
     socket.emit('lobby:decks', SAMPLE_DECKS.map((d, i) => ({ index: i, name: d.name })));
+    socket.emit('lobby:source', CARD_SOURCE);
     // Rejoin a game you were already in (e.g. after refreshing the page).
     for (const g of games.values()) {
       if (g.players.some((p) => p.id === playerId)) {
@@ -66,16 +71,19 @@ io.on('connection', (socket: Socket) => {
     }
   });
 
-  socket.on('lobby:create', ({ name, deck }: { name: string; deck: number }) => {
+  socket.on('lobby:create', async ({ name, deck }: { name: string; deck: DeckChoice }) => {
+    const list = await resolveDeck(deck);
+    if (!list) return;
     const game = new Game(String(name).slice(0, 30) || 'Anonymous');
     games.set(game.id, game);
-    join(game, name, deck);
+    join(game, name, list);
   });
 
-  socket.on('lobby:join', ({ gameId, name, deck }: { gameId: string; name: string; deck: number }) => {
+  socket.on('lobby:join', async ({ gameId, name, deck }: { gameId: string; name: string; deck: DeckChoice }) => {
     const game = games.get(gameId);
     if (!game) return socket.emit('error:message', 'That game no longer exists');
-    join(game, name, deck);
+    const list = await resolveDeck(deck);
+    if (list) join(game, name, list);
   });
 
   socket.on('game:spectate', (gameId: string) => {
@@ -104,8 +112,23 @@ io.on('connection', (socket: Socket) => {
     }
   });
 
-  function join(game: Game, name: string, deckIndex: number) {
-    const deck = SAMPLE_DECKS[deckIndex] ?? SAMPLE_DECKS[0];
+  /** Turn the lobby's deck choice into a deck list (fetching from SailsDB if it's a link). */
+  async function resolveDeck(choice: DeckChoice): Promise<DeckList | null> {
+    if (typeof choice === 'number') return SAMPLE_DECKS[choice] ?? SAMPLE_DECKS[0];
+    try {
+      socket.emit('lobby:status', 'Loading your deck from SailsDB…');
+      const { deck, cards } = await fetchDeck(choice);
+      registerCards(cards); // so the game knows every card in it
+      socket.emit('lobby:status', null);
+      return deck;
+    } catch (e) {
+      socket.emit('lobby:status', null);
+      socket.emit('error:message', (e as Error).message);
+      return null;
+    }
+  }
+
+  function join(game: Game, name: string, deck: DeckList) {
     const err = game.addPlayer(playerId, String(name).slice(0, 30) || 'Anonymous', deck);
     if (err) return socket.emit('error:message', err);
     socket.join(game.id);

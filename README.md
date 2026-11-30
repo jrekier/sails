@@ -4,10 +4,11 @@ A fan-made web table for **7th Sea: City of Five Sails** (Pine Box Entertainment
 
 ```bash
 npm install
+npm run import-cards   # real cards from SailsDB
 npm run dev      # http://localhost:5173
 npm test
 ```
 
 Start with [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
-Status: milestone 1, a manual-mode 2-player table with placeholder cards. Next: import real card data from SailsDB.
+Status: a manual-mode 2-player table with real cards and art from SailsDB. Load your own deck with a SailsDB deck link.

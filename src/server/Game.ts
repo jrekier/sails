@@ -14,7 +14,7 @@
 //     more and more of the game moves out of "manual" into code.
 // ─────────────────────────────────────────────────────────────
 import { randomUUID } from 'node:crypto';
-import { ALL_CARDS, CITY_DECK } from './cards.ts';
+import { ALL_CARDS, CITY_DECK, LOCATION_IMAGES } from './cards.ts';
 import {
   LOCATIONS, PHASES,
   type CardDef, type CardView, type DeckList, type GameAction, type GameView,
@@ -63,7 +63,7 @@ export class Game {
   phase: Phase = 'setup';
   day = 0;
   firstPlayer: string | null = null;
-  locations = LOCATIONS.map((l) => ({ ...l, controller: null as string | null, cards: [] as CardInstance[] }));
+  locations = LOCATIONS.map((l) => ({ ...l, image: LOCATION_IMAGES[l.name], controller: null as string | null, cards: [] as CardInstance[] }));
   cityDeck: CardInstance[] = [];
   cityDiscard: CardInstance[] = [];
   log: LogEntry[] = [];
@@ -157,7 +157,7 @@ export class Game {
         f.card.wounds = Math.max(0, f.card.wounds + Math.sign(action.delta));
         this.addLog(`${me.name} ${action.delta > 0 ? 'adds a wound to' : 'removes a wound from'} ${this.name(f.card)} (${f.card.wounds}).`);
         const resolve = f.card.def.resolve;
-        if (resolve !== undefined && f.card.wounds >= resolve) {
+        if (typeof resolve === 'number' && f.card.wounds >= resolve) {
           this.addLog(`⚠ ${this.name(f.card)} has wounds ≥ Resolve and should be destroyed (sent to The Locker).`);
         }
         return null;
@@ -328,7 +328,7 @@ export class Game {
           },
         };
       }),
-      locations: this.locations.map((l) => ({ id: l.id, name: l.name, controller: l.controller, cards: l.cards.map(pub) })),
+      locations: this.locations.map((l) => ({ id: l.id, name: l.name, image: l.image, controller: l.controller, cards: l.cards.map(pub) })),
       cityDeck: this.cityDeck.map((c) => show(c, false)),
       cityDiscard: this.cityDiscard.map(pub),
       log: this.log.slice(-200),

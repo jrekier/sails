@@ -12,35 +12,44 @@ export type CardType =
   | 'risk'        // Faction Deck, played from hand then discarded
   | 'attachment'  // Faction Deck, equipped to a character
   | 'mercenary'   // City Deck character, recruited for wealth
-  | 'event';      // City Deck, affects its location
+  | 'event'       // City Deck, affects its location
+  | 'location';   // The Docks, The Forums, ... (printed as cards)
 
 /**
  * A card *definition*: the printed card. There is one per card in the
  * database. When SailsDB data arrives, an importer converts it to this shape.
  */
+/** A stat as printed: a number, or something like "-" or "+1" on attachments. */
+export type Stat = number | string;
+
 export interface CardDef {
   id: string;
   name: string;
+  title?: string;       // subtitle, e.g. "The Boar"
   type: CardType;
+  deck?: 'leader' | 'approach' | 'faction' | 'city'; // which deck it's built into
+  image?: string;       // URL of the card art (hosted by SailsDB / Pine Box)
+  set?: string;
+  illustrator?: string;
   faction?: string;
   traits?: string[];
-  text?: string;
-  cost?: number;        // wealth cost
+  text?: string;        // rules text; may contain <b>, <i> and <br> only
+  cost?: Stat;          // wealth cost
   wealth?: boolean;     // counts double when discarded to pay
   // character stats
-  resolve?: number;
-  combat?: number;
-  finesse?: number;
-  influence?: number;
-  panache?: number;     // leaders
-  crewCap?: number;     // leaders
+  resolve?: Stat;
+  combat?: Stat;
+  finesse?: Stat;
+  influence?: Stat;
+  panache?: Stat;       // leaders
+  crewCap?: Stat;       // leaders
   // scheme stats
-  initiative?: number;
-  panacheMod?: number;
+  initiative?: Stat;
+  panacheMod?: Stat;
   // combat values on Faction Deck cards
-  riposte?: number;
-  parry?: number;
-  thrust?: number;
+  riposte?: Stat;
+  parry?: Stat;
+  thrust?: Stat;
 }
 
 /** A deck list: card ids, repeated for multiple copies. */
@@ -56,7 +65,7 @@ export type PlayerZone =
   | 'locker' | 'duelingLine' | 'home';
 
 export type LocationId = 'docks' | 'forums' | 'bazaar';
-export const LOCATIONS: { id: LocationId; name: string }[] = [
+export const LOCATIONS: { id: LocationId; name: string; image?: string }[] = [
   { id: 'docks', name: 'The Docks' },
   { id: 'forums', name: 'The Forums' },
   { id: 'bazaar', name: 'The Grand Bazaar' },
@@ -99,6 +108,7 @@ export interface PlayerView {
 export interface LocationView {
   id: LocationId;
   name: string;
+  image?: string;
   controller: string | null;
   cards: CardView[];
 }

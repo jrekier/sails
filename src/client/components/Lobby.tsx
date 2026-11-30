@@ -2,10 +2,15 @@ import { useState } from 'react';
 import { socket } from '../socket.ts';
 import type { LobbyGame } from '../../shared/types.ts';
 
-export function Lobby({ games, decks }: { games: LobbyGame[]; decks: { index: number; name: string }[] }) {
+export function Lobby({ games, decks, source, status }: {
+  games: LobbyGame[]; decks: { index: number; name: string }[]; source: string; status: string | null;
+}) {
   const [name, setName] = useState(localStorage.getItem('name') ?? '');
-  const [deck, setDeck] = useState(0);
-  const remember = () => localStorage.setItem('name', name);
+  const [deckIndex, setDeckIndex] = useState(0);
+  const [link, setLink] = useState(localStorage.getItem('deckLink') ?? '');
+  const remember = () => { localStorage.setItem('name', name); localStorage.setItem('deckLink', link); };
+  // A pasted SailsDB link wins over the starter-deck dropdown.
+  const deck = link.trim() ? link.trim() : deckIndex;
 
   return (
     <div className="lobby">
@@ -14,12 +19,16 @@ export function Lobby({ games, decks }: { games: LobbyGame[]; decks: { index: nu
 
       <div className="panel">
         <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Captain…" /></label>
-        <label>Deck
-          <select value={deck} onChange={(e) => setDeck(Number(e.target.value))}>
+        <label>SailsDB deck link <span className="deck-link">(paste from sailsdb.onrender.com/decks/…)</span>
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://sailsdb.onrender.com/decks/…" />
+        </label>
+        <label>…or a quick test deck
+          <select value={deckIndex} disabled={!!link.trim()} onChange={(e) => setDeckIndex(Number(e.target.value))}>
             {decks.map((d) => <option key={d.index} value={d.index}>{d.name}</option>)}
           </select>
         </label>
-        <button className="primary" disabled={!name} onClick={() => { remember(); socket.emit('lobby:create', { name, deck }); }}>
+        {status && <p className="muted">{status}</p>}
+        <button className="primary" disabled={!name || !!status} onClick={() => { remember(); socket.emit('lobby:create', { name, deck }); }}>
           New game
         </button>
       </div>
@@ -33,11 +42,17 @@ export function Lobby({ games, decks }: { games: LobbyGame[]; decks: { index: nu
             {g.started ? (
               <button onClick={() => socket.emit('game:spectate', g.id)}>Watch</button>
             ) : (
-              <button className="primary" disabled={!name} onClick={() => { remember(); socket.emit('lobby:join', { gameId: g.id, name, deck }); }}>Join</button>
+              <button className="primary" disabled={!name || !!status} onClick={() => { remember(); socket.emit('lobby:join', { gameId: g.id, name, deck }); }}>Join</button>
             )}
           </li>
         ))}
       </ul>
+
+      <p className="credits">
+        7th Sea: City of Five Sails © Pine Box Entertainment, used with permission. 7th Sea © Chaosium.<br />
+        Card data and images from <a href="https://sailsdb.onrender.com" target="_blank" rel="noreferrer">SailsDB</a>.
+        Cards loaded: {source || '…'}
+      </p>
     </div>
   );
 }

@@ -10,7 +10,7 @@
 // send({...action}). The server does the actual work.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react';
-import { Card } from './Card.tsx';
+import { Card, RulesText, Stats } from './Card.tsx';
 import { LOCATIONS, type CardView, type GameAction, type GameView, type PlayerView, type ZoneRef } from '../../shared/types.ts';
 
 type Send = (a: GameAction) => void;
@@ -66,7 +66,8 @@ export function Board({ game, send, onLeave }: { game: GameView; send: Send; onL
             const mine = loc.cards.filter((c) => c.controller === me.id);
             return (
               <div key={loc.id} className={`location ${loc.controller === me.id ? 'ctl-me' : loc.controller ? 'ctl-opp' : ''}`}>
-                <button className="loc-name" onClick={game.you ? nextController : undefined} title="Tap to change control">
+                <button className="loc-name" onClick={game.you ? nextController : undefined} title="Tap to change control"
+                  style={loc.image ? { backgroundImage: `linear-gradient(rgba(15,28,43,.55), rgba(15,28,43,.9)), url(${loc.image})` } : undefined}>
                   {loc.name}
                   <small>{loc.controller ? `controlled by ${ownerName(loc.controller)}` : 'uncontrolled'}</small>
                 </button>
@@ -127,7 +128,7 @@ function PlayerArea({ p, game, mine, onPick, onPile, send }: {
         <Pile label="Faction Deck" count={z.factionDeck.length} />
         {mine && <>
           <button onClick={() => send({ type: 'draw', count: 1 })}>Draw 1</button>
-          {leader?.def?.panache && <button onClick={() => send({ type: 'draw', count: leader.def!.panache! })}>Draw {leader.def.panache}</button>}
+          {typeof leader?.def?.panache === 'number' && <button onClick={() => send({ type: 'draw', count: leader.def!.panache as number })}>Draw {leader.def.panache}</button>}
           <button onClick={() => send({ type: 'shuffle', zone: 'factionDeck' })}>Shuffle</button>
         </>}
         <Pile label="Discard" count={z.discard.length} onClick={() => onPile({ title: `${p.name}'s discard`, cards: z.discard })} />
@@ -172,11 +173,15 @@ function CardMenu({ sel, mine, canAct, send, close }: { sel: Selected; mine: boo
     <div className="overlay" onClick={close}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="menu-head">
-          <Card card={card} />
+          {card.def?.image ? <img className="big-art" src={card.def.image} alt={card.def.name} /> : <Card card={card} />}
           <div className="menu-text">
             <h3>{card.def?.name ?? 'Hidden card'}</h3>
+            {card.def?.title && <p className="muted"><i>{card.def.title}</i></p>}
             {card.def?.traits && <p className="muted">{card.def.traits.join(' · ')}</p>}
-            {card.def?.text && <p>{card.def.text}</p>}
+            {card.def && <Stats d={card.def} />}
+            {card.def?.thrust !== undefined && <div className="c-stats"><span>Riposte {card.def.riposte}</span><span>Parry {card.def.parry}</span><span>Thrust {card.def.thrust}</span></div>}
+            <RulesText text={card.def?.text} />
+            {card.def?.illustrator && <p className="muted small-print">Art: {card.def.illustrator}</p>}
           </div>
         </div>
 
