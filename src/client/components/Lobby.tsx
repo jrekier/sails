@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { socket } from '../socket.ts';
 import type { LobbyGame } from '../../shared/types.ts';
+import { endLabel } from '../ending.ts';
+import { PHASE_LABEL } from './Board.tsx';
 import { PhoneNotice } from './PhoneNotice.tsx';
 
-export function Lobby({ games, decks, source, status, tutorial }: {
-  games: LobbyGame[]; decks: { index: number; name: string }[]; source: string; status: string | null;
+export function Lobby({ games, me, decks, source, status, tutorial }: {
+  games: LobbyGame[]; me: string | null; decks: { index: number; name: string }[]; source: string; status: string | null;
   tutorial: boolean; // the server has the cards the tutorial needs
 }) {
   const [name, setName] = useState(localStorage.getItem('name') ?? '');
@@ -13,6 +15,11 @@ export function Lobby({ games, decks, source, status, tutorial }: {
   const remember = () => { localStorage.setItem('name', name); localStorage.setItem('deckLink', link); };
   // A pasted SailsDB link wins over the starter-deck dropdown.
   const deck = link.trim() ? link.trim() : deckIndex;
+
+  // Your games (ones you play in and haven't removed), and everyone else's open tables.
+  const isMine = (g: LobbyGame) => !!me && g.playerIds.includes(me) && !g.closedBy.includes(me);
+  const mine = games.filter(isMine);
+  const others = games.filter((g) => !isMine(g) && !g.winner);
 
   return (
     <div className="lobby">
@@ -56,10 +63,30 @@ export function Lobby({ games, decks, source, status, tutorial }: {
         </div>
       </div>
 
+      {mine.length > 0 && (
+        <>
+          <h2>Your games</h2>
+          <ul className="games mine">
+            {mine.map((g) => {
+              const end = endLabel(g)!;
+              return (
+                <li key={g.id}>
+                  <span><b>{describe(g, me)}</b> · <span className="muted">{standing(g)}</span></span>
+                  <span className="game-buttons">
+                    <button className="primary" onClick={() => socket.emit('game:open', g.id)}>{g.winner ? 'View' : 'Resume'}</button>
+                    <button onClick={() => { if (!end.confirm || window.confirm(end.confirm)) socket.emit('game:end', g.id); }}>{end.label}</button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+
       <h2>Open tables</h2>
-      {games.length === 0 && <p className="muted">No games yet. Create one, then send a friend this page.</p>}
+      {others.length === 0 && <p className="muted">No games yet. Create one, then send a friend this page.</p>}
       <ul className="games">
-        {games.map((g) => (
+        {others.map((g) => (
           <li key={g.id}>
             <span><b>{g.host}</b>'s table · {g.players.join(' vs ') || '—'}</span>
             {g.started ? (
@@ -81,4 +108,20 @@ export function Lobby({ games, decks, source, status, tutorial }: {
       </p>
     </div>
   );
+}
+
+/** "vs Odette", "🤖 vs the bot", "Waiting for an opponent"… */
+function describe(g: LobbyGame, me: string | null): string {
+  if (g.mode === 'tutorial') return '🎓 Tutorial';
+  if (g.mode === 'bot') return '🤖 Practice vs bot';
+  if (g.mode === 'hotseat') return '⇄ Playing both sides';
+  const opp = g.players.find((_, i) => g.playerIds[i] !== me);
+  return opp ? `vs ${opp}` : 'Your table';
+}
+
+/** Where the game stands: waiting, Day and phase, or the result. */
+function standing(g: LobbyGame): string {
+  if (g.winner) return g.winner === 'draw' ? 'Finished: a draw' : `Finished: ${g.winner} won`;
+  if (!g.started) return 'Waiting for an opponent to join';
+  return `Day ${g.day} · ${PHASE_LABEL[g.phase] ?? g.phase}`;
 }

@@ -16,13 +16,17 @@ await new Promise<void>((ok) => server.stdout.on('data', (d) => String(d).includ
 let failures = 0;
 const check = (ok: boolean, msg: string) => { console.log(`${ok ? '✔' : '✘'} ${msg}`); if (!ok) failures++; };
 
+// Each browser's localStorage 'table' (the table it is at), as the real page keeps it (App.tsx).
+const tables = new Map<string, string>();
+
 function connect(id: string) {
   const s = io(`http://localhost:${PORT}`, { auth: { playerId: id } });
   let state: GameView | null = null;
   let lobby: LobbyGame[] = [];
   const errors: string[] = [];
-  s.on('connect', () => s.emit('hello'));
-  s.on('game:state', (g: GameView) => { state = g; });
+  s.on('connect', () => s.emit('hello', { resume: tables.get(id) ?? null }));
+  s.on('game:state', (g: GameView) => { state = g; tables.set(id, g.id); });
+  s.on('game:left', () => { state = null; tables.delete(id); });
   s.on('lobby:list', (l: LobbyGame[]) => { lobby = l; });
   s.on('error:message', (m: string) => errors.push(m));
   return { s, errors, get state() { return state!; }, get lobby() { return lobby; } };
@@ -120,6 +124,68 @@ carol2.s.emit('game:leave');
 await wait();
 check(alice2.state.watchers.length === 0, 'When she leaves, nobody is watching');
 
+// ── Finding your way out of a table, and back ──
+const mineFor = (p: Client, id: string) => p.lobby.filter((g) => g.playerIds.includes(pub(id)) && !g.closedBy.includes(pub(id)));
+
+// "⟵ Lobby": Alice steps away; the game goes on and waits for her.
+alice2.s.emit('game:leave');
+await wait(300);
+check(alice2.state === null, 'Alice goes back to the lobby');
+check(bob.state.players.find((p) => p.id === pub('alice-id'))?.connected === false, 'Bob sees her as away');
+check(mineFor(alice2, 'alice-id').some((g) => g.id === gameId && g.day === 1), 'The game is under "Your games", with its Day');
+
+// A refresh in the lobby keeps her in the lobby (it used to pull her back into the game).
+alice2.s.disconnect();
+await wait();
+const alice3 = connect('alice-id');
+await wait(300);
+check(alice3.state === null, 'Refreshing in the lobby stays in the lobby');
+
+// Resume.
+alice3.s.emit('game:open', gameId);
+await wait(300);
+check(alice3.state?.id === gameId && alice3.state.you === pub('alice-id'), 'Resume puts her back at her table');
+check(bob.state.players.find((p) => p.id === pub('alice-id'))?.connected === true, 'Bob sees her back');
+
+// Concede: Bob wins.
+alice3.s.emit('game:end', gameId);
+await wait(300);
+check(alice3.state.winner === pub('bob-id') && bob.state.winner === pub('bob-id'), 'Alice concedes: Bob wins');
+check(alice3.lobby.find((g) => g.id === gameId)?.winner === 'Bob', 'The lobby shows the result');
+check(!carol2.lobby.some((g) => g.id === gameId && !g.winner), 'A finished game is no longer an open table');
+
+// Remove: off Alice's list; the game is deleted once Bob removes it too.
+alice3.s.emit('game:end', gameId);
+await wait(300);
+check(alice3.state === null && !mineFor(alice3, 'alice-id').some((g) => g.id === gameId), 'Alice removes it: back to the lobby, off her list');
+check(bob.state?.id === gameId, 'Bob can still look at the final table');
+bob.s.emit('game:end', gameId);
+await wait(300);
+check(bob.state === null && !bob.lobby.some((g) => g.id === gameId), 'Bob removes it too: the game is gone');
+
+// A practice game is simply ended.
+alice3.s.emit('lobby:solo', { name: 'Alice', deck: 0, mode: 'bot' });
+await wait(400);
+const practice = alice3.state.id;
+alice3.s.emit('game:end', practice);
+await wait(300);
+check(alice3.state === null && !alice3.lobby.some((g) => g.id === practice), 'Ending a practice game deletes it');
+
+// A game nobody has joined yet is cancelled.
+alice3.s.emit('lobby:create', { name: 'Alice', deck: 0 });
+await wait(400);
+const pending = alice3.state.id;
+alice3.s.emit('game:end', pending);
+await wait(300);
+check(alice3.state === null && !carol2.lobby.some((g) => g.id === pending), 'Cancelling an unjoined game removes it from everyone\'s lobby');
+
+// Someone else can't end your game.
+alice3.s.emit('lobby:solo', { name: 'Alice', deck: 0, mode: 'bot' });
+await wait(400);
+carol2.s.emit('game:end', alice3.state.id);
+await wait(300);
+check(carol2.lobby.some((g) => g.id === alice3.state.id), "Carol can't end Alice's game");
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll network checks passed');
-alice2.s.disconnect(); bob.s.disconnect(); carol2.s.disconnect(); server.kill();
+alice3.s.disconnect(); bob.s.disconnect(); carol2.s.disconnect(); server.kill();
 process.exit(failures ? 1 : 0);

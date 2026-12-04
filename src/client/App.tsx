@@ -11,6 +11,12 @@ import { socket } from './socket.ts';
 import { Lobby } from './components/Lobby.tsx';
 import { Board } from './components/Board.tsx';
 import type { GameAction, GameView, LobbyGame } from '../shared/types.ts';
+import { endLabel } from './ending.ts';
+
+// The table this browser is at, remembered across refreshes. 'hello' sends it to the
+// server, which puts you back at that table (and only that one). In the lobby: empty.
+const TABLE_KEY = 'table';
+const hello = () => socket.emit('hello', { resume: localStorage.getItem(TABLE_KEY) });
 
 export function App() {
   const [game, setGame] = useState<GameView | null>(null);
@@ -22,38 +28,44 @@ export function App() {
   const [tutorial, setTutorial] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [seats, setSeats] = useState<{ active: string; seats: { id: string; name: string }[] } | null>(null);
+  const [me, setMe] = useState<string | null>(null); // my public id (server/identity.ts)
 
   useEffect(() => {
     const handlers: Record<string, (...args: any[]) => void> = {
-      connect: () => { setConnected(true); socket.emit('hello'); },
+      connect: () => { setConnected(true); hello(); },
       disconnect: () => setConnected(false),
       'lobby:list': setLobby,
       'lobby:decks': setDecks,
       'lobby:source': setSource,
       'lobby:tutorial': setTutorial,
       'lobby:status': setStatus,
-      'game:state': setGame,
-      'game:left': () => { setGame(null); setSeats(null); },
+      'lobby:me': setMe,
+      'game:state': (g: GameView) => { localStorage.setItem(TABLE_KEY, g.id); setGame(g); },
+      'game:left': () => { localStorage.removeItem(TABLE_KEY); setGame(null); setSeats(null); },
       'game:seats': setSeats,
       'error:message': (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); },
     };
     for (const [ev, fn] of Object.entries(handlers)) socket.on(ev, fn);
     // Already connected before we started listening: the 'connect' event was missed, so do its job here.
-    if (socket.connected) { setConnected(true); socket.emit('hello'); }
+    if (socket.connected) { setConnected(true); hello(); }
     return () => { for (const [ev, fn] of Object.entries(handlers)) socket.off(ev, fn); };
   }, []);
 
   const send = (action: GameAction) => game && socket.emit('game:action', game.id, action);
 
+  // Ending the game at this table (players only; a spectator just goes back to the lobby).
+  const end = game && game.you !== null ? endLabel(lobby.find((g) => g.id === game.id)) : null;
+  const onEnd = end && game ? () => { if (!end.confirm || window.confirm(end.confirm)) socket.emit('game:end', game.id); } : null;
+
   return (
     <>
       {!connected && <div className="banner">Connecting to server…</div>}
       {game ? (
-        <Board game={game} send={send} onLeave={() => socket.emit('game:leave')}
+        <Board game={game} send={send} onLeave={() => socket.emit('game:leave')} onEnd={onEnd} endText={end?.label ?? ''}
           onSpectatorChat={(text) => socket.emit('game:chat', game.id, text)}
           seats={seats && seats.seats.length > 1 ? seats.seats : null} onSwitchSeat={() => socket.emit('game:switchSeat', game.id)} />
       ) : (
-        <Lobby games={lobby} decks={decks} source={source} status={status} tutorial={tutorial} />
+        <Lobby games={lobby} me={me} decks={decks} source={source} status={status} tutorial={tutorial} />
       )}
       {toast && <div className="toast">{toast}</div>}
     </>

@@ -60,9 +60,41 @@ if (process.env.NODE_ENV === 'production') {
   app.get('/{*any}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
+/** What kind of game this is, for the lobby. Practice games belong to one person. */
+const modeOf = (g: Game): LobbyGame['mode'] => (g.tutorial ? 'tutorial' : g.botId ? 'bot' : g.hotseatOwner ? 'hotseat' : 'friend');
+
 const lobbyList = (): LobbyGame[] => [...games.values()].map((g) => ({
   id: g.id, host: g.host, players: g.players.map((p) => p.name), started: g.started, watching: g.watchers.length,
+  playerIds: g.players.map((p) => p.id), closedBy: [...g.dismissed], mode: modeOf(g), day: g.day, phase: g.phase,
+  winner: g.winner ? (g.winner === 'draw' ? 'draw' : g.player(g.winner)?.name ?? '?') : null,
 }));
+
+/** The people who own a game: its players, minus the bot and a hotseat's second seat. */
+const ownersOf = (g: Game) => g.players.map((p) => p.id).filter((id) => id !== g.botId && id !== `${g.hotseatOwner}:2`);
+
+/**
+ * Delete a game for good: from memory, from disk, and from everyone's screen.
+ * Anyone still at the table (players or spectators) is sent back to the lobby.
+ */
+function removeGame(game: Game, why: string) {
+  games.delete(game.id);
+  forget(game.id);
+  const t = botTimers.get(game.id);
+  if (t) { clearTimeout(t); botTimers.delete(game.id); }
+  io.in(game.id).emit('error:message', why);
+  io.in(game.id).emit('game:left');
+  io.in(game.id).socketsLeave(game.id);
+  io.emit('lobby:list', lobbyList());
+}
+
+// Finished games stay a while, so both players can look at the final table, then go.
+// Every 10 minutes, delete those finished more than 2 hours ago.
+const FINISHED_KEEP_MS = 2 * 60 * 60 * 1000;
+setInterval(() => {
+  for (const g of [...games.values()]) {
+    if (g.finishedAt && Date.now() - g.finishedAt > FINISHED_KEEP_MS) removeGame(g, 'That game has been cleared away.');
+  }
+}, 10 * 60 * 1000).unref();
 
 /** Is this browser one of the players (or the hotseat owner)? Otherwise it is a spectator. */
 const plays = (game: Game, playerId: string) => game.hotseatOwner === playerId || game.players.some((p) => p.id === playerId);
@@ -75,6 +107,8 @@ function seatsOf(game: Game, playerId: string): string[] {
 /** Has this seat something to do right now? (a question, or it's their turn) */
 const busy = (game: Game, id: string) => !!game.promptFor(id) || (game.priority === id && game.prompts.length === 0);
 
+const lobbySummary = new Map<string, string>(); // what the lobby last heard about each game
+
 /** Send each person in a game the version of the state THEY may see. */
 async function broadcast(game: Game) {
   const sockets = await io.in(game.id).fetchSockets();
@@ -83,7 +117,10 @@ async function broadcast(game: Game) {
   const names = watching.map((id) => game.spectators.get(id)!);
   const changed = names.join('|') !== game.watchers.join('|');
   game.watchers = names;
-  if (changed) io.emit('lobby:list', lobbyList()); // the lobby shows how many are watching
+  // The lobby shows each game's watchers, Day, phase and result: tell everyone when one of those changed.
+  if (game.winner && !game.finishedAt) game.finishedAt = Date.now();
+  const summary = `${game.watchers.join('|')}#${game.started}#${game.day}#${game.phase}#${game.winner}#${game.players.length}`;
+  if (changed || summary !== lobbySummary.get(game.id)) { lobbySummary.set(game.id, summary); io.emit('lobby:list', lobbyList()); }
   for (const s of sockets) {
     // Spectators see the table as nobody in particular: no hands, nothing facedown.
     if (!plays(game, s.data.playerId)) { s.emit('game:state', game.viewFor(null)); continue; }
@@ -145,21 +182,72 @@ io.on('connection', (socket: Socket) => {
 
   // The page says 'hello' once its listeners are ready. (If we sent data
   // the instant the socket connected, React might not be listening yet.)
-  on('hello', () => {
+  /**
+   * Step away from whatever table this browser is at (back to the lobby).
+   * The game carries on without you: as a player you show as away, and you can
+   * come back from "Your games". A spectator simply stops watching.
+   */
+  function leaveTables(except?: string) {
+    for (const room of [...socket.rooms]) {
+      if (room === socket.id || room === except) continue;
+      socket.leave(room);
+      const g = games.get(room);
+      if (!g) continue;
+      if (g.spectators.has(playerId)) { g.addLog(`👁 ${g.spectators.get(playerId)} stops watching.`); g.spectators.delete(playerId); }
+      else if (plays(g, playerId)) for (const id of seatsOf(g, playerId)) g.setConnected(id, false);
+      void broadcast(g);
+    }
+  }
+
+  /** Sit back down at one of your games (or keep watching one). Returns false if you can't. */
+  function openTable(game: Game | undefined): boolean {
+    if (!game || (!plays(game, playerId) && !game.spectators.has(playerId))) return false;
+    leaveTables(game.id); // one table at a time
+    socket.join(game.id);
+    if (plays(game, playerId)) for (const id of seatsOf(game, playerId)) game.setConnected(id, true);
+    void broadcast(game);
+    return true;
+  }
+
+  // The page says 'hello' once its listeners are ready. (If we sent data
+  // the instant the socket connected, React might not be listening yet.)
+  // It also says which table it was at, if any (kept in its localStorage):
+  // a refresh puts you back at that table, and only that one. Your other
+  // games wait for you in the lobby, under "Your games".
+  on('hello', (arg: unknown) => {
+    socket.emit('lobby:me', playerId); // so the lobby can tell which games are yours
     socket.emit('lobby:list', lobbyList());
     socket.emit('lobby:decks', SAMPLE_DECKS.map((d, i) => ({ index: i, name: d.name })));
     socket.emit('lobby:source', CARD_SOURCE);
     socket.emit('lobby:tutorial', tutorialAvailable());
-    // Rejoin a game you were already in (e.g. after refreshing the page), as a player or a spectator.
-    for (const g of games.values()) {
-      if (g.players.some((p) => p.id === playerId)) {
-        socket.join(g.id);
-        for (const id of seatsOf(g, playerId)) g.setConnected(id, true);
-        broadcast(g);
-      } else if (g.spectators.has(playerId)) {
-        socket.join(g.id);
-        broadcast(g);
-      }
+    const resume = str(obj(arg).resume, 100);
+    if (resume && !openTable(games.get(resume))) socket.emit('game:left'); // that table is gone: show the lobby
+  });
+
+  // "Resume" in the lobby.
+  on('game:open', (gameId: unknown) => {
+    if (!openTable(games.get(str(gameId, 100)))) socket.emit('error:message', 'That game no longer exists');
+  });
+
+  /**
+   * End one of your games, from the lobby or the table. What "end" means depends on the game:
+   *  - a practice game (bot, both sides, tutorial), or a game still waiting for an opponent: deleted;
+   *  - a game against a friend in progress: you concede, and they win;
+   *  - a finished game: it leaves your list (deleted once every player has removed it).
+   */
+  on('game:end', (gameId: unknown) => {
+    const game = games.get(str(gameId, 100));
+    if (!game || !plays(game, playerId)) return;
+    if (game.winner) {
+      game.dismissed.add(playerId);
+      if (ownersOf(game).every((id) => game.dismissed.has(id))) removeGame(game, 'The table has been cleared.');
+      else { if (socket.rooms.has(game.id)) { socket.leave(game.id); socket.emit('game:left'); } io.emit('lobby:list', lobbyList()); }
+    } else if (modeOf(game) !== 'friend' || !game.started) {
+      removeGame(game, 'The game has ended.');
+    } else {
+      const err = game.handleAction(seatsOf(game, playerId)[0], { type: 'concede' });
+      if (err) socket.emit('error:message', err);
+      void broadcast(game);
     }
   });
 
@@ -189,6 +277,7 @@ io.on('connection', (socket: Socket) => {
     track(game); // after the bot/hotseat setting, which the saved header records
     game.addPlayer(playerId, name || 'Anonymous', list);
     game.addPlayer(mode === 'bot' ? game.botId! : `${playerId}:2`, mode === 'bot' ? '🤖 Practice Bot' : 'Opponent (you)', other);
+    leaveTables(game.id); // one table at a time
     socket.join(game.id);
     broadcast(game);
     io.emit('lobby:list', lobbyList());
@@ -208,6 +297,7 @@ io.on('connection', (socket: Socket) => {
     game.addLog('🎓 Tutorial: follow the guide at the top right.');
     game.addPlayer(playerId, who, learner);
     game.addPlayer(game.botId, '🤖 Odette (tutorial bot)', bot);
+    leaveTables(game.id); // one table at a time
     socket.join(game.id);
     broadcast(game);
     io.emit('lobby:list', lobbyList());
@@ -239,6 +329,7 @@ io.on('connection', (socket: Socket) => {
     const name = typeof arg === 'string' ? '' : str(obj(arg).name, 30);
     const game = games.get(gameId.slice(0, 100));
     if (!game) return socket.emit('error:message', 'That game no longer exists');
+    leaveTables(game.id); // one table at a time
     socket.join(game.id);
     if (!plays(game, playerId)) {
       const n = name.trim() || 'A spectator';
@@ -256,14 +347,9 @@ io.on('connection', (socket: Socket) => {
     broadcast(game);
   });
 
+  // "⟵ Lobby": back to the lobby. The game keeps going (see leaveTables).
   on('game:leave', () => {
-    for (const room of socket.rooms) {
-      if (room === socket.id) continue;
-      socket.leave(room);
-      const g = games.get(room);
-      // A spectator who leaves stops watching (a player who leaves can still come back).
-      if (g?.spectators.has(playerId)) { g.addLog(`👁 ${g.spectators.get(playerId)} stops watching.`); g.spectators.delete(playerId); broadcast(g); }
-    }
+    leaveTables();
     socket.emit('game:left');
   });
 
@@ -305,6 +391,7 @@ io.on('connection', (socket: Socket) => {
   function join(game: Game, name: string, deck: DeckList) {
     const err = game.addPlayer(playerId, String(name).slice(0, 30) || 'Anonymous', deck);
     if (err) return socket.emit('error:message', err);
+    leaveTables(game.id); // one table at a time
     socket.join(game.id);
     broadcast(game);
     io.emit('lobby:list', lobbyList());

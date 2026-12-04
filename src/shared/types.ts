@@ -222,7 +222,18 @@ export interface DuelExchange {
   wounds: number;          // wounds suffered at the end of the round
 }
 
-export interface LobbyGame { id: string; host: string; players: string[]; started: boolean; watching: number }
+export interface LobbyGame {
+  id: string; host: string; players: string[]; started: boolean; watching: number;
+  /** The players' public ids (identity.ts), so a browser can spot its own games. */
+  playerIds: string[];
+  /** Players who have removed this finished game from their list. */
+  closedBy: string[];
+  /** A game against a friend, or a practice game that belongs to one person. */
+  mode: 'friend' | 'bot' | 'hotseat' | 'tutorial';
+  day: number; phase: Phase;
+  /** Set when the game is over: the winner's name, or 'draw'. */
+  winner: string | null;
+}
 
 // ── What a browser SENDS to the server ───────────────────────
 // Intentions only. The server checks each one before applying it.
@@ -240,6 +251,7 @@ export type GameAction =
   | { type: 'takeFirstPlayer' }
   | { type: 'nextPhase' }
   | { type: 'chat'; text: string }
+  | { type: 'concede' }
   // rules engine
   | { type: 'respond'; promptId: string; choice: string; uuids?: string[] }
   | { type: 'act'; action: HDAction }

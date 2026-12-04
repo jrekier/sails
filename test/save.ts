@@ -117,10 +117,13 @@ check(gone === finished, `Finished games are not brought back (${finished})`);
     return new Promise<typeof s>((ok) => s.stdout!.on('data', (d: Buffer) => String(d).includes('listening') && ok(s)));
   };
   const wait = (ms = 300) => new Promise((r) => setTimeout(r, ms));
+  let lastTable: string | null = null; // the page's localStorage 'table'
   const connect = () => {
     const s = io(`http://localhost:${PORT}`, { auth: { playerId: 'jeremy' }, reconnection: false });
     const st: { game?: any } = {};
-    s.on('connect', () => s.emit('hello'));
+    // Like the page: say which table we were at (App.tsx keeps it in localStorage).
+    s.on('connect', () => s.emit('hello', { resume: lastTable }));
+    s.on('game:state', (g: any) => { lastTable = g.id; });
     s.on('game:state', (g: any) => { st.game = g; });
     return { s, st };
   };

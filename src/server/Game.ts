@@ -110,6 +110,10 @@ export class Game {
   passes = 0;                       // consecutive passes in High Drama
   duel: Duel | null = null;
   winner: string | null = null;
+  /** When the server first saw this game finished (index.ts tidies finished games away after a while). */
+  finishedAt: number | null = null;
+  /** Players who closed this finished game ("Remove" in the lobby). When all have, it is deleted. */
+  dismissed = new Set<string>();
   prompts: Prompt[] = [];
   /** Practice modes: a bot player's id, or the player who controls both seats (hotseat). */
   botId: string | null = null;
@@ -287,6 +291,16 @@ export class Game {
       return null;
     }
     if (!this.started) return 'Waiting for an opponent';
+
+    // Conceding: the other player wins. It's a game action (not just a lobby button) so the
+    // journal records it, and a restored game ends the same way.
+    if (action.type === 'concede') {
+      if (this.winner) return 'The game is already over';
+      const other = this.players.find((p) => p.id !== me.id);
+      flow.declareWinner(this, other?.id ?? 'draw', `${me.name} conceded`);
+      this.main = null; // stop the rules process: nothing more to ask anyone
+      return null;
+    }
 
     // The tutorial's guide: its own buttons, and while it is active it decides what the learner may do.
     const guide = this.tutorial?.active && this.tutorial.learner === me.id ? this.tutorial : null;

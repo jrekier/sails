@@ -346,6 +346,7 @@ python3 scripts/survey/export_language.py  # → docs/card-language.csv
 
 - **Technique buttons nobody could see.** Scripted Techniques and Maneuvers were offered by the server (buttons `ab:0`, `ab:1`…), but the duel's resolve panel drew only the Riposte/Parry/Thrust dials and Resolve, so a player in the browser could never use them. The bots and the tests used them through the server, so everything passed. Found while writing the tutorial, whose step says "press Technique: Terrell Brandt". Lesson: tests that talk to the server don't test what the page shows; look at the page.
 - **An Approach drawer that never closed.** It opens by itself in Planning, and closed only when the next question arrived. After Planning comes High Drama, with no question, so it stayed open over your Home. Found by the tutorial's browser run (it couldn't click Terrell).
+- **Lost among your own tables.** Refreshing the page reconnected you to every game you had ever sat at, so the screen showed whichever game's update arrived last, and "Leave" didn't really leave: the next refresh pulled you back in. Found on the first day the site was live. Lesson: "reconnect after a refresh" needs to know *what* to reconnect to; the page now says which table it was at.
 - **Your opponent could take over your seat** (security review, 4 Dec 2026). Your browser's random id was both your *password* (send it, and the server gives you your seat back) and your *name tag* (it was in the game state that opponents and spectators receive). Copy it into another browser, and you could see that player's hand and play for them. The same trick worked on the practice bot, whose id was just `bot:` plus the game id. The fix is a public id: a one-way hash of the secret (`identity.ts`). Lesson: never let the thing that proves who you are double as the thing that names you.
 - **One bad message crashed the whole server.** `lobby:create` sent with no data threw an error, and Node stops the process on an uncaught error, ending every game for everyone. Now every socket handler runs inside try/catch (the `on` helper in `index.ts`) and checks the shape of what it receives. Lesson: the server must treat everything a browser sends as possibly hostile, since anyone can send messages by hand, without our page.
 - **A test that failed one time in eight.** The save test's "carry on" game let bots play 100 decisions, and sometimes a bot won by then; a finished game isn't kept, so the restore returned nothing. It now tries again until it has a game still running.
@@ -439,6 +440,20 @@ Anyone in the lobby can click **👁 Watch** on a game in progress. A spectator 
 **Not saved.** Spectators aren't in the journal (they don't change the game), so after a server restart a spectator lands in the lobby and clicks Watch again.
 
 **Tests:** the end of `test/two-players.ts` (Carol watches: sees no hands, gets no actions, can't act, can chat, is listed, comes back after a refresh, leaves).
+
+## Leaving, resuming and ending a game
+
+Games are kept until someone ends them (and saved across restarts), so a player can have several going at once. Three rules keep that easy to find your way around:
+
+- **A refresh puts you back where you were, and only there.** The page remembers the table it's at in localStorage (`table`, set by every `game:state`, cleared by `game:left`) and sends it with `hello`. The server reopens that one table (`openTable` in `index.ts`). In the lobby there's nothing to remember, so a refresh stays in the lobby. (It used to rejoin *every* game you were in, and whichever answered last took over the screen.)
+- **⟵ Lobby keeps the game.** `game:leave` takes you back to the lobby; your opponent sees you as away. The lobby lists the game under **Your games** with **Resume** (`game:open`). One browser sits at one table at a time: opening a table leaves the others (`leaveTables`).
+- **Ending is explicit**, with one button whose meaning depends on the game (`game:end` on the server, `client/ending.ts` for the label):
+  - **End game**: a practice game (bot, both sides, tutorial) is deleted.
+  - **Cancel game**: a game nobody has joined yet is deleted.
+  - **Concede**: against a friend, the other player wins. It's a game action (`{ type: 'concede' }`), so the journal records it and a restored game ends the same way.
+  - **Remove** (or **Clear the table** on the game-over panel): a finished game leaves your list. When every player has removed it, it's deleted. Finished games are also cleared away 2 hours after they end.
+
+The lobby list (`LobbyGame`) now carries each game's player ids, mode, Day, phase and result. The page learns its own public id from `lobby:me`, so it can split the list into *Your games* and *Open tables* (finished games are never open tables). Only a player can end a game. Tests: the end of `test/two-players.ts`.
 
 ## Security: what a player can and can't do
 

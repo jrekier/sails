@@ -19,7 +19,7 @@
 //  • Otherwise tapping a card opens its menu: the RULES actions the
 //    server allows (game.actions), then manual tools.
 // ─────────────────────────────────────────────────────────────
-import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { Card, Preview, RulesText, Stats } from './Card.tsx';
 import { DuelArena } from './Duel.tsx';
 import { Coach } from './Coach.tsx';
@@ -45,12 +45,48 @@ type Dnd = (to: LocationId | 'home') => { onDragOver: (e: DragEvent) => void; on
 // Mouse users get hover previews and small popover menus; touch screens get full sheets.
 const canHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-const PHASE_LABEL: Record<string, string> = {
+export const PHASE_LABEL: Record<string, string> = {
   setup: 'Waiting for an opponent', dawn: 'Dawn', planning: 'Planning', highDrama: 'High Drama',
   plunder: 'Plunder', dusk: 'Dusk', finished: 'Game over',
 };
 
-export function Board({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat }: {
+/**
+ * The ways out of a table, shared with every part of the board through a context
+ * (so they don't have to be passed down by hand):
+ *  - leave: back to the lobby; the game keeps going and waits under "Your games";
+ *  - end: end the game for good (End game / Cancel / Concede / Remove: see ending.ts),
+ *    null for spectators, who just leave.
+ */
+const Exits = createContext<{ leave: () => void; end: (() => void) | null; endText: string }>({ leave: () => {}, end: null, endText: '' });
+
+export function Board(props: {
+  game: GameView; send: Send; onLeave: () => void; onEnd: (() => void) | null; endText: string;
+  seats: { id: string; name: string }[] | null; onSwitchSeat: () => void;
+  onSpectatorChat: (text: string) => void;
+}) {
+  return (
+    <Exits.Provider value={{ leave: props.onLeave, end: props.onEnd, endText: props.endText }}>
+      <BoardInner {...props} />
+    </Exits.Provider>
+  );
+}
+
+/** The two buttons out of a table, for the sidebar and the phone menu. */
+function ExitButtons({ spectating, finished }: { spectating: boolean; finished: boolean }) {
+  // (When the game is over, the phase panel offers "Clear the table" instead: GameOverButtons.)
+  const { leave, end, endText } = useContext(Exits);
+  return (
+    <>
+      <button onClick={leave} title={spectating ? 'Stop watching and go back to the lobby.'
+        : 'Back to the lobby. The game keeps going: resume it from "Your games".'}>
+        {spectating ? '⟵ Stop watching' : '⟵ Lobby'}
+      </button>
+      {end && !finished && <button className="end-game" onClick={end}>{endText}</button>}
+    </>
+  );
+}
+
+function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat }: {
   game: GameView; send: Send; onLeave: () => void;
   seats: { id: string; name: string }[] | null; onSwitchSeat: () => void;
   onSpectatorChat: (text: string) => void;
@@ -359,8 +395,8 @@ function Sidebar({ game, me, opp, send, onLeave, onLog, seats, onSwitchSeat, onF
       )}
       <div className="side-buttons">
         <button className="log-toggle" onClick={onLog}>Log</button>
-        <button onClick={onLeave}>Leave</button>
       </div>
+      <div className="side-buttons"><ExitButtons spectating={game.you === null} finished={!!game.winner} /></div>
     </nav>
   );
 }
@@ -574,7 +610,7 @@ function PhoneTop({ game, me, opp, send, onLeave, onLog, menuOpen, setMenuOpen, 
           {seats && <button className="seat-switch" onClick={onSwitchSeat}>⇄ Play as {seats.find((x) => x.id !== game.you)?.name}</button>}
           {onFlip && opp && <button className="seat-switch" onClick={onFlip}>⇄ View from {opp.name}'s side</button>}
           {game.watchers.length > 0 && <div className="watchers">👁 {game.watchers.length} watching: {game.watchers.join(', ')}</div>}
-          <button onClick={onLeave}>Leave the table</button>
+          <ExitButtons spectating={game.you === null} finished={!!game.winner} />
         </div>
       )}
     </header>
@@ -653,6 +689,7 @@ function PhasePanel({ game, picks, setPicks, send, onHover, onInspect, arenaHidd
     <section className={`phase-panel ${p || myTurn ? 'asking' : ''}`} data-tut="ui:panel">
       <div className="phase-name">{game.winner ? 'Game over' : game.phase === 'setup' && game.players.length > 1 ? 'Setup' : PHASE_LABEL[game.phase]}</div>
       {game.winner && <div className="phase-sub winner-text">{game.winner === 'draw' ? 'A draw.' : `🏆 ${name(game.winner)} wins!`}</div>}
+      {game.winner && <GameOverButtons />}
       {game.duel && arenaHidden && <DuelBox game={game} onShow={showArena} />}
       {p && choice ? (
         <>
@@ -956,5 +993,16 @@ function Log({ game, send, onSpectatorChat }: { game: GameView; send: Send; onSp
         </form>
       )}
     </section>
+  );
+}
+
+/** At the end of a game: go back to the lobby, or clear the table away. */
+function GameOverButtons() {
+  const { leave, end, endText } = useContext(Exits);
+  return (
+    <div className="game-over-buttons">
+      <button className="primary" onClick={leave}>⟵ Back to the lobby</button>
+      {end && <button onClick={end} title="Take this game off your list.">{endText === 'Remove' ? 'Clear the table' : endText}</button>}
+    </div>
   );
 }

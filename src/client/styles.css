@@ -829,3 +829,11 @@ button.ph-pile { color: #c9d3dc; }
 .ph-felt .phone-notice { margin: 0; }
 .phone-notice button { flex: none; padding: 0 8px; line-height: 22px; background: transparent; border-color: var(--brass-dim); color: #f0d79a; }
 /* ═════ end of PHONE LAYOUT ═════ */
+
+/* ── Ways out of a table (Dec 2026) ──
+   "⟵ Lobby" keeps the game; the red-tinted button ends it (End game / Cancel / Concede / Remove). */
+.end-game { color: #f0b4a8; border-color: rgba(200, 80, 60, .55); }
+.end-game:hover { background: rgba(160, 50, 35, .35); }
+.game-over-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.games.mine li { border-left: 3px solid #c9a24a; }
+.game-buttons { display: flex; gap: 6px; flex-shrink: 0; }
