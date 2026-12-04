@@ -413,3 +413,5 @@ Things to know:
 - **Saved games need a Volume.** A Railway container's disk is wiped on every deploy. In the service, add a **Volume** (for example mounted at `/data`) and set the variable `SAVE_DIR=/data/saves`. Without it, games still survive a crash or restart, but not a deploy.
 - **Run one instance only.** Both players must be connected to the same server process, so don't scale the service to several replicas.
 - Railway sets `PORT` for you, and the server reads it.
+- **`data/cards.json` is committed on purpose.** The build tries to refresh it from SailsDB, but if SailsDB is down (it's on Render's free tier and can be slow to wake), the import gives up without failing the build and the committed copy is used. Run `npm run import-cards` and commit the file now and then to keep that copy fresh.
+- The code lives at https://github.com/jrekier/sails (branch `main`). Railway redeploys on every push to `main`.
