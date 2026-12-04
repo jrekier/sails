@@ -299,6 +299,8 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
           <div className="mat empty-mat">Waiting for an opponent to join…<small>Table {game.id}</small></div>
         )}
 
+        {/* The duel arena lies over the City (same place, same size), so the rest of the table doesn't move. */}
+        <div className="city-wrap">
         {game.duel && !arenaHidden && <DuelArena game={game} onHover={canHover ? setHover : () => {}} onMinimize={() => setArenaHidden(true)} />}
 
         <section className="city-line">
@@ -309,6 +311,7 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
           <Slot label="City Discard" count={game.cityDiscard.length} top={game.cityDiscard[game.cityDiscard.length - 1]}
             onClick={() => setPile({ title: 'City discard', cards: game.cityDiscard })} />
         </section>
+        </div>
 
         <Mat p={me} game={game} mine={game.you === me.id} tap={tap} cardProps={cardProps} onPile={setPile} dnd={dnd}
           onApproach={() => setApproachOpen((v) => !v)} />
@@ -437,12 +440,12 @@ function Mat({ p, game, mine, tap, cardProps, onPile, onApproach, dnd }: {
 }) {
   const z = p.zones;
   const topOf = (cards: CardView[]) => cards[cards.length - 1];
-  const approach = <Slot label="Approach Deck" count={z.approachDeck.length} back onClick={mine ? onApproach : undefined} />;
+  const approach = <Slot label="Approach Deck" short="Approach" count={z.approachDeck.length} back onClick={mine ? onApproach : undefined} />;
   const piles = (
     <>
-      <Slot label="Faction Deck" count={z.factionDeck.length} back />
+      <Slot label="Faction Deck" short="Faction" count={z.factionDeck.length} back />
       <Slot label="Discard" count={z.discard.length} top={topOf(z.discard)} onClick={() => onPile({ title: `${p.name}'s discard`, cards: z.discard })} />
-      <Slot label="The Locker" count={z.locker.length} top={topOf(z.locker)} onClick={() => onPile({ title: `${p.name}'s Locker`, cards: z.locker })} />
+      <Slot label="The Locker" short="Locker" count={z.locker.length} top={topOf(z.locker)} onClick={() => onPile({ title: `${p.name}'s Locker`, cards: z.locker })} />
     </>
   );
   const home = (
@@ -469,13 +472,15 @@ function Mat({ p, game, mine, tap, cardProps, onPile, onApproach, dnd }: {
 }
 
 /** A printed slot on the mat: deck / pile, with count. */
-function Slot({ label, count, back, top, onClick }: { label: string; count: number; back?: boolean; top?: CardView; onClick?: () => void }) {
+// `short`: the caption under the slot, when the full name doesn't fit under a small pile ("Faction Deck" → "Faction").
+// The full name stays as the tooltip.
+function Slot({ label, short, count, back, top, onClick }: { label: string; short?: string; count: number; back?: boolean; top?: CardView; onClick?: () => void }) {
   return (
     <button className={`slot ${count ? 'filled' : ''}`} onClick={onClick} disabled={!onClick} title={label}>
       {count > 0 && (back
         ? <span className="slot-back"><span className="back-mark">⚓</span></span>
         : top?.def?.image ? <img src={top.def.image} alt="" className="slot-top" /> : <span className="slot-back face" />)}
-      <span className="slot-label">{label}</span>
+      <span className="slot-label">{short ?? label}</span>
       {count > 0 && <span className="slot-count">{count}</span>}
     </button>
   );
@@ -505,7 +510,10 @@ function LocationMat({ loc, game, me, opp, tap, cardProps, send, dnd }: {
     def: { id: `loc-${loc.id}`, name: loc.name, type: 'location', image: loc.image } };
   const hover = cardProps(locCard).onHover;
   const side = (cards: CardView[], who: 'mine' | 'theirs') => (
-    <div className={`loc-side ${who}`}>
+    // --n and --units tell the CSS how crowded the row is (an engaged card lies sideways: 1.4 widths),
+    // so it can overlap the cards just enough to fit instead of scrolling (styles.css, "Crowded rows").
+    <div className={`loc-side ${who}`} style={{ ['--n' as string]: cards.length,
+      ['--units' as string]: cards.reduce((sum, c) => sum + (c.engaged ? 1.4 : 1), 0) }}>
       {cards.map((c) => <Card key={c.uuid} card={c} small mine={who === 'mine'} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />)}
     </div>
   );

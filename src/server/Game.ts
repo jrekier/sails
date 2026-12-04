@@ -674,6 +674,12 @@ export class Game {
 
   setConnected(id: string, connected: boolean) {
     const p = this.player(id);
-    if (p && p.connected !== connected) { p.connected = connected; this.addLog(`${p.name} ${connected ? 'reconnected' : 'disconnected'}.`); }
+    if (!p || p.connected === connected) return;
+    p.connected = connected;
+    // A page refresh is a disconnect straight followed by a reconnect. If nothing happened in
+    // between, take the "disconnected" line back instead of adding a pair of lines to the log.
+    const last = this.log[this.log.length - 1];
+    if (connected && last?.kind === 'game' && last.text === `${p.name} disconnected.`) { this.log.pop(); return; }
+    this.addLog(`${p.name} ${connected ? 'reconnected' : 'disconnected'}.`);
   }
 }

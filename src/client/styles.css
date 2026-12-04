@@ -616,6 +616,35 @@ body { font-size: 15px; }
 }
 /* ═════ end of LAYOUT TWEAK ═════ */
 
+/* ── Crowded rows (Dec 2026) ─────────────────────────────────
+   Three characters at one location didn't fit: the row scrolled, with raw
+   browser scrollbars, and because it was centred, whatever spilled past the
+   left edge could not be scrolled to at all. Now the cards overlap just enough
+   to fit, like a fanned hand, and the one under the mouse comes to the front.
+   The row is a size container, so 100cqi is its width; Board.tsx sets --n (cards)
+   and --units (widths, an engaged card counting 1.4). The gap is
+     (row width − total card width) / (n − 1),
+   capped at 6px when there's room, and at −60% of a card at worst. */
+.loc-side { container-type: inline-size; overflow: visible; gap: 0; justify-content: safe center; }
+.loc-side > .card-slot + .card-slot {
+  margin-left: clamp(calc(var(--scw) * -0.6), calc((100cqi - 8px - var(--units, 1) * var(--scw)) / max(var(--n, 1) - 1, 1)), 6px); }
+.loc-side > .card-slot { transition: transform .12s; }
+.loc-side > .card-slot:hover { z-index: 6; }
+.loc-side > .card-slot + .card-slot .card:not(.peek) { box-shadow: -4px 2px 8px rgba(0,0,0,.55); }
+
+/* ── The duel arena over the City (Dec 2026) ─────────────────
+   It used to be inserted above the City and pushed everything down: your own
+   mat left the screen, and the hand, raised to pick a card, covered the City.
+   Now it covers the City's own area; "–" hides it to look at the City. */
+.city-wrap { position: relative; }
+.city-wrap > .arena { position: absolute; inset: 0; z-index: 5; overflow-y: auto; display: flex; flex-direction: column;
+  background: radial-gradient(ellipse at 50% 40%, rgba(120,24,16,.55), rgba(10,14,24,.94) 70%), #0d1320; }
+/* The City's coins and flags have high z-indexes of their own: keep them all inside the City's layer, under the arena. */
+.city-line { isolation: isolate; }
+.city-wrap > .arena .arena-body { flex: 1; align-items: center; }
+.duelist-big .portrait { --ch: clamp(110px, 17vh, 200px); }
+.arena .played-line .card.small { --sch: calc(var(--ch) * 0.6); }
+
 /* ═════════════════════════════════════════════════════════════
    PHONE LAYOUT (Dec 2026). Board.tsx draws a different table when
    phone.ts says the screen is phone-sized: cards become "chips"
