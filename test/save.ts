@@ -8,6 +8,7 @@ export {};
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { publicId } from '../src/server/identity.ts';
 const DIR = mkdtempSync(path.join(tmpdir(), 'sails-saves-'));
 process.env.SAVE_DIR = DIR;
 process.env.CARDS_FILE = new URL('./fixtures/cards.json', import.meta.url).pathname;
@@ -141,7 +142,7 @@ check(gone === finished, `Finished games are not brought back (${finished})`);
   await wait(800);
   const after = c.st.game;
   check(!!after && after.id === before.id, 'After a restart, refreshing the page rejoins the same game');
-  check(!!after && after.phase === before.phase && after.day === before.day && JSON.stringify(after.players.find((p: any) => p.id === 'jeremy').zones.hand.map((x: any) => x.uuid)) === JSON.stringify(before.players.find((p: any) => p.id === 'jeremy').zones.hand.map((x: any) => x.uuid)),
+  check(!!after && after.phase === before.phase && after.day === before.day && JSON.stringify(after.players.find((p: any) => p.id === publicId('jeremy', '')).zones.hand.map((x: any) => x.uuid)) === JSON.stringify(before.players.find((p: any) => p.id === publicId('jeremy', '')).zones.hand.map((x: any) => x.uuid)),
     `Same phase (${after?.phase}, Day ${after?.day}) and the same cards in hand`);
   c.s.close(); server.kill();
 }

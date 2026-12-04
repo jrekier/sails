@@ -20,6 +20,7 @@ import { CARD_SOURCE, SAMPLE_DECKS, registerCards } from './cards.ts';
 import { fetchDeck } from './sailsdb.ts';
 import { botHasTurn, botStep } from './bot.ts';
 import { forget, restoreAll, track } from './store.ts';
+import { publicId } from './identity.ts';
 import { Tutorial, tutorialAvailable, tutorialSetup } from './tutorial.ts';
 import type { DeckList, GameAction, LobbyGame } from '../shared/types.ts';
 
@@ -28,8 +29,25 @@ type DeckChoice = number | string;
 
 const PORT = Number(process.env.PORT ?? 3001);
 const app = express();
+app.disable('x-powered-by'); // don't advertise "Express" to the world
 const http = createServer(app);
-const io = new Server(http);
+// Every message we expect is small. Refuse anything over 100 kB (the default is 1 MB),
+// so nobody can make the server chew on huge payloads.
+const io = new Server(http, { maxHttpBufferSize: 100_000 });
+
+// ── Abuse limits ──
+// Anyone on the internet can open the page, so cap how many games exist at once
+// (each one takes memory and a save file) and how many one browser may have going.
+const MAX_GAMES = Number(process.env.MAX_GAMES ?? 300);
+const MAX_GAMES_PER_PLAYER = 5;
+
+// Identity: the browser's secret key becomes a public id (identity.ts).
+
+/** Small helpers to check what a browser sent us (never trust it). */
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+/** A deck choice is a starter-deck number or a link (string). Anything else: starter deck 0. */
+const deckChoice = (v: unknown): DeckChoice => (typeof v === 'number' && Number.isInteger(v) ? v : typeof v === 'string' ? v.slice(0, 300) : 0);
 const games = new Map<string, Game>(); // all live games, in memory (and saved to disk: store.ts)
 
 // Railway (and other hosts) ping this to know the server is alive.
@@ -99,12 +117,35 @@ function scheduleBot(game: Game, stuck = 0) {
 io.on('connection', (socket: Socket) => {
   // The browser keeps a random id in localStorage and sends it here.
   // That's our (very) lightweight identity: it lets you reconnect after a refresh.
-  const playerId = String(socket.handshake.auth.playerId ?? socket.id);
+  const playerId = publicId(socket.handshake.auth?.playerId, socket.id);
   socket.data.playerId = playerId;
+
+  /**
+   * Listen for a message, safely. A bug or a malformed message must never take the
+   * whole server down (that would end every game in progress), so every handler runs
+   * inside try/catch, async ones included. The player just gets an error message.
+   */
+  const on = (event: string, handler: (...args: any[]) => unknown) => {
+    socket.on(event, (...args: unknown[]) => {
+      const fail = (e: unknown) => {
+        console.error(`Error handling '${event}':`, e);
+        socket.emit('error:message', 'Something went wrong with that request.');
+      };
+      try { const r = handler(...args); if (r instanceof Promise) r.catch(fail); } catch (e) { fail(e); }
+    });
+  };
+
+  /** Can this browser start another game? (See the abuse limits at the top.) */
+  function canCreate(): boolean {
+    if (games.size >= MAX_GAMES) { socket.emit('error:message', 'The server is full right now. Try again later.'); return false; }
+    const mine = [...games.values()].filter((g) => !g.winner && g.players.some((p) => p.id === playerId)).length;
+    if (mine >= MAX_GAMES_PER_PLAYER) { socket.emit('error:message', `You already have ${mine} games going. Finish or leave one first.`); return false; }
+    return true;
+  }
 
   // The page says 'hello' once its listeners are ready. (If we sent data
   // the instant the socket connected, React might not be listening yet.)
-  socket.on('hello', () => {
+  on('hello', () => {
     socket.emit('lobby:list', lobbyList());
     socket.emit('lobby:decks', SAMPLE_DECKS.map((d, i) => ({ index: i, name: d.name })));
     socket.emit('lobby:source', CARD_SOURCE);
@@ -122,26 +163,31 @@ io.on('connection', (socket: Socket) => {
     }
   });
 
-  socket.on('lobby:create', async ({ name, deck }: { name: string; deck: DeckChoice }) => {
-    const list = await resolveDeck(deck);
-    if (!list) return;
-    const game = new Game(String(name).slice(0, 30) || 'Anonymous');
+  on('lobby:create', async (arg: unknown) => {
+    const name = str(obj(arg).name, 30);
+    if (!canCreate()) return;
+    const list = await resolveDeck(deckChoice(obj(arg).deck));
+    if (!list || !canCreate()) return; // check again: the deck download takes a while
+    const game = new Game(name || 'Anonymous');
     games.set(game.id, game);
     track(game);
     join(game, name, list);
   });
 
   // Practice: against the bot, or playing both sides yourself.
-  socket.on('lobby:solo', async ({ name, deck, mode }: { name: string; deck: DeckChoice; mode: 'bot' | 'hotseat' }) => {
-    const list = await resolveDeck(deck);
-    if (!list) return;
-    const game = new Game(String(name).slice(0, 30) || 'Anonymous');
+  on('lobby:solo', async (arg: unknown) => {
+    const name = str(obj(arg).name, 30);
+    const mode = obj(arg).mode === 'hotseat' ? 'hotseat' : 'bot';
+    if (!canCreate()) return;
+    const list = await resolveDeck(deckChoice(obj(arg).deck));
+    if (!list || !canCreate()) return;
+    const game = new Game(name || 'Anonymous');
     games.set(game.id, game);
     const other = SAMPLE_DECKS[Math.floor(Math.random() * SAMPLE_DECKS.length)];
     if (mode === 'bot') game.botId = `bot:${game.id}`;
     else game.hotseatOwner = playerId;
     track(game); // after the bot/hotseat setting, which the saved header records
-    game.addPlayer(playerId, String(name).slice(0, 30) || 'Anonymous', list);
+    game.addPlayer(playerId, name || 'Anonymous', list);
     game.addPlayer(mode === 'bot' ? game.botId! : `${playerId}:2`, mode === 'bot' ? '🤖 Practice Bot' : 'Opponent (you)', other);
     socket.join(game.id);
     broadcast(game);
@@ -149,9 +195,10 @@ io.on('connection', (socket: Socket) => {
   });
 
   // The tutorial: a guided first Day against a scripted bot, with stacked decks (tutorial.ts).
-  socket.on('lobby:tutorial', ({ name }: { name: string }) => {
+  on('lobby:tutorial', (arg: unknown) => {
     if (!tutorialAvailable()) return socket.emit('error:message', 'The tutorial needs the real cards from SailsDB (npm run import-cards).');
-    const who = String(name ?? '').slice(0, 30) || 'Captain';
+    if (!canCreate()) return;
+    const who = str(obj(arg).name, 30) || 'Captain';
     const { learner, bot, cityDeck } = tutorialSetup();
     const game = new Game(who, { cityDeck, stacked: true });
     games.set(game.id, game);
@@ -166,32 +213,35 @@ io.on('connection', (socket: Socket) => {
     io.emit('lobby:list', lobbyList());
   });
 
-  socket.on('game:switchSeat', (gameId: string) => {
-    const game = games.get(gameId);
-    if (!game) return;
+  on('game:switchSeat', (gameId: unknown) => {
+    const game = games.get(str(gameId, 100));
+    if (!game || !plays(game, playerId)) return; // spectators have no seat to switch
     const seats = seatsOf(game, playerId);
     socket.data.seat ??= {};
-    const cur = socket.data.seat[gameId] ?? seats[0];
-    socket.data.seat[gameId] = seats[(seats.indexOf(cur) + 1) % seats.length];
-    socket.emit('game:state', game.viewFor(socket.data.seat[gameId]));
-    socket.emit('game:seats', { gameId, active: socket.data.seat[gameId], seats: seats.map((id) => ({ id, name: game.player(id)?.name ?? id })) });
+    const cur = socket.data.seat[game.id] ?? seats[0];
+    socket.data.seat[game.id] = seats[(seats.indexOf(cur) + 1) % seats.length];
+    socket.emit('game:state', game.viewFor(socket.data.seat[game.id]));
+    socket.emit('game:seats', { gameId: game.id, active: socket.data.seat[game.id], seats: seats.map((id) => ({ id, name: game.player(id)?.name ?? id })) });
   });
 
-  socket.on('lobby:join', async ({ gameId, name, deck }: { gameId: string; name: string; deck: DeckChoice }) => {
-    const game = games.get(gameId);
+  on('lobby:join', async (arg: unknown) => {
+    const game = games.get(str(obj(arg).gameId, 100));
     if (!game) return socket.emit('error:message', 'That game no longer exists');
-    const list = await resolveDeck(deck);
-    if (list) join(game, name, list);
+    // Bot, hotseat and tutorial games belong to one person: nobody else can sit down.
+    if (game.botId || game.hotseatOwner) return socket.emit('error:message', 'That is a practice game: you can only watch it.');
+    const list = await resolveDeck(deckChoice(obj(arg).deck));
+    if (list) join(game, str(obj(arg).name, 30), list);
   });
 
   // Watch a game. (Older pages sent just the game id.)
-  socket.on('game:spectate', (arg: string | { gameId: string; name?: string }) => {
-    const { gameId, name } = typeof arg === 'string' ? { gameId: arg, name: undefined } : arg;
-    const game = games.get(gameId);
+  on('game:spectate', (arg: unknown) => {
+    const gameId = typeof arg === 'string' ? arg : str(obj(arg).gameId, 100);
+    const name = typeof arg === 'string' ? '' : str(obj(arg).name, 30);
+    const game = games.get(gameId.slice(0, 100));
     if (!game) return socket.emit('error:message', 'That game no longer exists');
     socket.join(game.id);
     if (!plays(game, playerId)) {
-      const n = String(name ?? '').trim().slice(0, 30) || 'A spectator';
+      const n = name.trim() || 'A spectator';
       if (!game.spectators.has(playerId)) game.addLog(`👁 ${n} is watching.`);
       game.spectators.set(playerId, n);
     }
@@ -199,14 +249,14 @@ io.on('connection', (socket: Socket) => {
   });
 
   // Spectators can chat (players chat through game:action, which spectators can't use).
-  socket.on('game:chat', (gameId: string, text: string) => {
-    const game = games.get(gameId);
+  on('game:chat', (gameId: unknown, text: unknown) => {
+    const game = games.get(str(gameId, 100));
     if (!game || !game.spectators.has(playerId)) return;
-    game.spectatorChat(playerId, String(text));
+    game.spectatorChat(playerId, str(text, 1000));
     broadcast(game);
   });
 
-  socket.on('game:leave', () => {
+  on('game:leave', () => {
     for (const room of socket.rooms) {
       if (room === socket.id) continue;
       socket.leave(room);
@@ -217,17 +267,19 @@ io.on('connection', (socket: Socket) => {
     socket.emit('game:left');
   });
 
-  socket.on('game:action', (gameId: string, action: GameAction) => {
-    const game = games.get(gameId);
+  on('game:action', (gameId: unknown, action: unknown) => {
+    const game = games.get(str(gameId, 100));
     if (!game) return;
-    const seat = socket.data.seat?.[gameId] ?? playerId;
+    // An action is always an object with a string 'type'. The rules check the rest.
+    if (!action || typeof action !== 'object' || typeof (action as GameAction).type !== 'string') return;
+    const seat = socket.data.seat?.[game.id] ?? playerId;
     if (!seatsOf(game, playerId).includes(seat)) return;
-    const error = game.handleAction(seat, action);
+    const error = game.handleAction(seat, action as GameAction);
     if (error) socket.emit('error:message', error);
     broadcast(game);
   });
 
-  socket.on('disconnect', () => {
+  on('disconnect', () => {
     for (const g of games.values()) {
       if (g.players.some((p) => p.id === playerId)) { for (const id of seatsOf(g, playerId)) g.setConnected(id, false); broadcast(g); }
       else if (g.spectators.has(playerId)) broadcast(g); // updates who's watching
@@ -267,5 +319,9 @@ for (const g of restoreAll()) {
   games.set(g.id, g);
   scheduleBot(g);
 }
+
+// Last line of defence: log a stray error instead of letting it end every game.
+process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e));
+process.on('uncaughtException', (e) => console.error('Uncaught exception:', e));
 
 http.listen(PORT, () => console.log(`7s5s server listening on http://localhost:${PORT}`));

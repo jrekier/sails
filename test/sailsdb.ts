@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { readFileSync, rmSync } from 'node:fs';
 import { io } from 'socket.io-client';
 import type { GameView } from '../src/shared/types.ts';
+import { publicId } from '../src/server/identity.ts';
 
 let failures = 0;
 const check = (ok: boolean, msg: string) => { console.log(`${ok ? '✔' : '✘'} ${msg}`); if (!ok) failures++; };
@@ -110,7 +111,7 @@ await wait(600);
 const gid = a.st.game?.id;
 b.s.emit('lobby:join', { gameId: gid, name: 'B', deck: 0 });
 await wait(600);
-const me = a.st.game!.players.find((p) => p.id === 'a')!;
+const me = a.st.game!.players.find((p) => p.id === publicId('a', ''))!;
 check(me.zones.home[0]?.def?.name === 'Yevgeni', "Deck from a SailsDB link: Leader is at Home");
 check(me.zones.approachDeck.length === 10 && me.zones.factionDeck.length === 40, 'Approach Deck 10, Faction Deck 40 (counts expanded)');
 check(a.st.game!.locations.find((l) => l.id === 'docks')?.image === `${IMG}01003.webp`, 'The Docks shows its card art');

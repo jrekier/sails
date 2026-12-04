@@ -308,6 +308,8 @@ python3 scripts/survey/export_language.py  # → docs/card-language.csv
 
 - **Technique buttons nobody could see.** Scripted Techniques and Maneuvers were offered by the server (buttons `ab:0`, `ab:1`…), but the duel's resolve panel drew only the Riposte/Parry/Thrust dials and Resolve, so a player in the browser could never use them. The bots and the tests used them through the server, so everything passed. Found while writing the tutorial, whose step says "press Technique: Terrell Brandt". Lesson: tests that talk to the server don't test what the page shows; look at the page.
 - **An Approach drawer that never closed.** It opens by itself in Planning, and closed only when the next question arrived. After Planning comes High Drama, with no question, so it stayed open over your Home. Found by the tutorial's browser run (it couldn't click Terrell).
+- **Your opponent could take over your seat** (security review, 4 Dec 2026). Your browser's random id was both your *password* (send it, and the server gives you your seat back) and your *name tag* (it was in the game state that opponents and spectators receive). Copy it into another browser, and you could see that player's hand and play for them. The same trick worked on the practice bot, whose id was just `bot:` plus the game id. The fix is a public id: a one-way hash of the secret (`identity.ts`). Lesson: never let the thing that proves who you are double as the thing that names you.
+- **One bad message crashed the whole server.** `lobby:create` sent with no data threw an error, and Node stops the process on an uncaught error, ending every game for everyone. Now every socket handler runs inside try/catch (the `on` helper in `index.ts`) and checks the shape of what it receives. Lesson: the server must treat everything a browser sends as possibly hostile, since anyone can send messages by hand, without our page.
 - **A test that failed one time in eight.** The save test's "carry on" game let bots play 100 decisions, and sometimes a bot won by then; a finished game isn't kept, so the restore returned nothing. It now tries again until it has a game still running.
 
 - **A server that wouldn't die.** The save test starts a server, kills it, and starts it again. Started with `npx tsx …`, `kill()` only stopped `npx`; the real server kept running, kept the port, and the second start never came up. Starting `node --import tsx …` directly fixes it. Lesson: know which process you are actually holding.
@@ -399,6 +401,20 @@ Anyone in the lobby can click **👁 Watch** on a game in progress. A spectator 
 **Not saved.** Spectators aren't in the journal (they don't change the game), so after a server restart a spectator lands in the lobby and clicks Watch again.
 
 **Tests:** the end of `test/two-players.ts` (Carol watches: sees no hands, gets no actions, can't act, can chat, is listed, comes back after a refresh, leaves).
+
+## Security: what a player can and can't do
+
+Anyone on the internet can open the site, and anyone can send the server messages by hand, without our page. So the server trusts nothing a browser says. Checked in a security review on 4 Dec 2026, by attacking a running server with a script.
+
+- **Who you are.** Your browser keeps a random secret in localStorage. The server never shows it to anyone. Everywhere in the game you are a *public id*, a one-way hash of that secret (`identity.ts`). Opponents and spectators see the hash, and they can't work back from it to the secret. Bot ids (`bot:…`) and hotseat seats (`…:2`) can't be claimed, because every public id starts with `p_`.
+- **What you see.** `viewFor` filters the state for each viewer: no opponent's hand, no deck order, nothing facedown. The random seed never leaves the server.
+- **What you do.** Every action goes through the rules (`handleAction`), which check that it's yours and legal. Practice and tutorial games can only be watched, never joined.
+- **Malformed messages.** Every socket handler runs inside try/catch and checks what it receives, so a bug or a junk message gives that player an error message and never stops the server. Messages over 100 kB are refused.
+- **Spam limits.** One browser can have at most 5 unfinished games, and the server at most 300 (`MAX_GAMES`). Names are cut to 30 characters and chat to 300.
+- **HTML.** Rules text from SailsDB is sanitized on the server (only `b`, `i`, `br`, `hr` survive) before the page shows it as HTML. Player names and chat are always shown as plain text.
+- **Secrets.** The app has none: no API keys or passwords. `.env` is in `.gitignore` in case one is ever added; on Railway, secrets go in the service's Variables tab, never in the code.
+- **Dependencies.** `npm audit` reports 0 vulnerabilities. `package.json` pins `ws` to a patched version through `overrides`, because `socket.io-client` pulled in an old one.
+- **Not protected:** anyone can create an account-free game or watch any public game, by design. There is no login, so if someone copies your browser's localStorage, they are you.
 
 ## Hosting on Railway
 
