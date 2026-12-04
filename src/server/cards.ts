@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────
 import { existsSync, readFileSync } from 'node:fs';
 import type { CardDef, DeckList } from '../shared/types.ts';
+import { keywordsOf } from './sailsdb.ts';
 
 interface CardFile { importedAt: string; cityDeck: string[]; locations: Record<string, string>; cards: CardDef[] }
 
@@ -22,6 +23,8 @@ export let CARD_SOURCE = 'placeholder';
 const file = process.env.CARDS_FILE ? new URL(`file://${process.env.CARDS_FILE}`) : new URL('../../data/cards.json', import.meta.url);
 if (existsSync(file)) {
   const data = JSON.parse(readFileSync(file, 'utf8')) as CardFile;
+  // Re-read keywords from the text, so an older card file gets newer keyword rules.
+  for (const c of data.cards) { const k = keywordsOf(c.text); if (k.length) c.keywords = k; else delete c.keywords; }
   registerCards(data.cards);
   CITY_DECK = data.cityDeck;
   LOCATION_IMAGES = data.locations;
@@ -37,14 +40,16 @@ console.log(`Cards: ${CARD_SOURCE}`);
  * topped up with Neutral cards. Good for trying the table out.
  * NOT tournament-legal; real decks come from SailsDB links.
  */
-function buildStarterDecks(cards: CardDef[]): DeckList[] {
+function buildStarterDecks(cards: CardDef[], rank: (c: CardDef) => number = () => 0): DeckList[] {
   const leaders = cards.filter((c) => c.type === 'leader');
+  // Higher rank first (e.g. cards the engine automates), keeping database order otherwise.
+  const byRank = (list: CardDef[]) => list.map((c, i) => ({ c, i })).sort((a, b) => rank(b.c) - rank(a.c) || a.i - b.i).map((x) => x.c);
   return leaders.map((leader) => {
     const f = leader.faction;
     const pool = (deck: string, types: string[], max: number) => {
       const fits = (c: CardDef) => c.deck === deck && types.includes(c.type);
-      const own = cards.filter((c) => fits(c) && c.faction === f);
-      const neutral = cards.filter((c) => fits(c) && c.faction === 'Neutral');
+      const own = byRank(cards.filter((c) => fits(c) && c.faction === f));
+      const neutral = byRank(cards.filter((c) => fits(c) && c.faction === 'Neutral'));
       return [...own, ...neutral].slice(0, max).map((c) => c.id);
     };
     const factionCards = pool('faction', ['risk', 'attachment', 'character'], 40);
@@ -57,6 +62,15 @@ function buildStarterDecks(cards: CardDef[]): DeckList[] {
       faction,
     };
   });
+}
+
+/**
+ * Rebuild the quick decks once card scripts are known, so practice games
+ * use cards the engine automates (called from cards/index.ts).
+ */
+export function rankStarterDecks(rank: (c: CardDef) => number) {
+  if (!CARD_SOURCE.startsWith('SailsDB')) return;
+  SAMPLE_DECKS.splice(0, SAMPLE_DECKS.length, ...buildStarterDecks([...ALL_CARDS.values()], rank));
 }
 
 function loadPlaceholders() {

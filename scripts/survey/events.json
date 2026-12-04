@@ -1,0 +1,748 @@
+{
+ "events": [
+  {
+   "event": "ability announced / played / resolves",
+   "family": "Abilities",
+   "cards": 11,
+   "phrases": 11,
+   "moments": {
+    "after": 6,
+    "when": 5
+   },
+   "examples": [
+    "after self performs a sorcerer ability",
+    "after self performed a sorcerer ability",
+    "when an ability is announced",
+    "when self performs an ability on a ranged card",
+    "when you announce an ability",
+    "after it resolves"
+   ],
+   "cardList": [
+    "Cesca del Rosso",
+    "Desideria Colomberia",
+    "Elina Georginova",
+    "Fraternit\u00e9",
+    "Katain DeWinter",
+    "Lorenzo de Zepeda",
+    "Penya",
+    "Port\u00e9 Travel",
+    "Premonition",
+    "Soline el Gato",
+    "Ved'ma"
+   ]
+  },
+  {
+   "event": "ability or card targets",
+   "family": "Abilities",
+   "cards": 8,
+   "phrases": 9,
+   "moments": {
+    "when": 7,
+    "before": 2
+   },
+   "examples": [
+    "when your opponent's risk targets your performer",
+    "when an opponent targets your character at this location",
+    "before performers and targets are chosen",
+    "the first time a risk targets self each day",
+    "when your character at your performer's location is targeted by an opponent with more cards in hand than you",
+    "before choosing targets"
+   ],
+   "cardList": [
+    "Blood Like Winter",
+    "Cross of the Martyrs",
+    "Fraternit\u00e9",
+    "Maryam Benu Pleroma",
+    "Premonition",
+    "Torsten Vakt",
+    "Unyielding Loyalty",
+    "Vittoria Anselmo"
+   ]
+  },
+  {
+   "event": "paying costs",
+   "family": "Abilities",
+   "cards": 2,
+   "phrases": 4,
+   "moments": {
+    "when": 3,
+    "after": 1
+   },
+   "examples": [
+    "when discarding cards to pay costs",
+    "when discarded to pay costs",
+    "after paying costs",
+    "when paying for this card"
+   ],
+   "cardList": [
+    "Grand Merchant Anghos",
+    "Panacea"
+   ]
+  },
+  {
+   "event": "search / discard due to effect",
+   "family": "Abilities",
+   "cards": 2,
+   "phrases": 2,
+   "moments": {
+    "after": 2
+   },
+   "examples": [
+    "after searching",
+    "after an opponent discards a card due to your effect"
+   ],
+   "cardList": [
+    "Kalla and Adelheide",
+    "Sanjay"
+   ]
+  },
+  {
+   "event": "equip",
+   "family": "Cards",
+   "cards": 12,
+   "phrases": 12,
+   "moments": {
+    "after": 6,
+    "when": 6
+   },
+   "examples": [
+    "after you equip this card",
+    "when a character equips this card",
+    "after a hunter or berserker equips this card",
+    "when self equips an attachment",
+    "after the equipped character en gardes",
+    "after you equip a weapon"
+   ],
+   "cardList": [
+    "Crystal Eye",
+    "Devil Jonah's Bones",
+    "Drachenblut",
+    "Kalla Forsberg",
+    "Legion's Caress",
+    "Let the Sword Decide",
+    "Makepeace Botwighte",
+    "Object of Wonder",
+    "Philip Hase",
+    "Silver Spine",
+    "Smuggling Run",
+    "T\u00e9rence Rois"
+   ]
+  },
+  {
+   "event": "recruit / muster / parley / enters play",
+   "family": "Cards",
+   "cards": 10,
+   "phrases": 8,
+   "moments": {
+    "when": 2,
+    "after": 6
+   },
+   "examples": [
+    "when an opposing character recruits a mercenary",
+    "after self musters",
+    "after kaj musters",
+    "after you recruit self",
+    "when self parleys",
+    "after self martinez \"doomed\" is mustered"
+   ],
+   "cardList": [
+    "Hans Offenheim",
+    "Joern Keitelsson",
+    "Kaj Kousei",
+    "Kalla and Adelheide",
+    "Kaspar Dietrich",
+    "Lucas Martinez - Damned",
+    "Lucas Martinez - Doomed",
+    "Manipulative",
+    "Millstone Rhud",
+    "Winter's Winds"
+   ]
+  },
+  {
+   "event": "card revealed",
+   "family": "Cards",
+   "cards": 5,
+   "phrases": 2,
+   "moments": {
+    "when": 2
+   },
+   "examples": [
+    "when this card is revealed",
+    "when this scheme is revealed"
+   ],
+   "cardList": [
+    "Blood in the Water",
+    "Crabs in a Bucket",
+    "Festival of Fools",
+    "Shifting Tides",
+    "Siren's Scream"
+   ]
+  },
+  {
+   "event": "challenge issued",
+   "family": "Duels",
+   "cards": 17,
+   "phrases": 15,
+   "moments": {
+    "when": 12,
+    "after": 3
+   },
+   "examples": [
+    "when your performer issues a challenge",
+    "when a challenge is issued",
+    "when your character issues a challenge or intervenes",
+    "when self issues a challenge",
+    "after a challenge is issued",
+    "when a challenge is issued to your diplomat at this location"
+   ],
+   "cardList": [
+    "Adrift in the Wind",
+    "Ambush",
+    "Forged for Battle",
+    "Fraternit\u00e9",
+    "Henri Michelet",
+    "Heroic Intervention",
+    "Jesse Nkansa",
+    "Lord Stranahan III",
+    "Mourad",
+    "Mysta",
+    "M\u014dri Daichi",
+    "Nazem ibn Umur",
+    "Odette Dubois d'Arrent",
+    "Stiletto",
+    "Suffer Not the Wicked",
+    "Turais Dall",
+    "You're Embarrassing Yourself"
+   ]
+  },
+  {
+   "event": "round starts / ends",
+   "family": "Duels",
+   "cards": 16,
+   "phrases": 7,
+   "moments": {
+    "when": 2,
+    "at": 4,
+    "after": 1
+   },
+   "examples": [
+    "when your round ends",
+    "at the end of your round",
+    "after your round of the duel begins",
+    "at the start of the adversary's next round",
+    "at the end of the round",
+    "when their next round begins"
+   ],
+   "cardList": [
+    "Bastien Girard",
+    "Daniella Dietrich",
+    "Drachenblut",
+    "Fight Through the Pain",
+    "Grandfather's Hammer",
+    "Hexenjagd",
+    "Hidden Corridors",
+    "Iago Carlos de Soldano",
+    "Improvised Weapon",
+    "Lorenzo de Zepeda",
+    "Not Today",
+    "Raise the Stakes",
+    "Rat\u00f3n",
+    "Regroup",
+    "Unfortunate",
+    "\u00cd\u00f1igo Rocoso"
+   ]
+  },
+  {
+   "event": "combat card announced / played",
+   "family": "Duels",
+   "cards": 11,
+   "phrases": 10,
+   "moments": {
+    "when": 7,
+    "after": 2,
+    "before": 1
+   },
+   "examples": [
+    "when rosa's combat card is a revelry",
+    "after an opposing adversary announces their combat card",
+    "after an opponent plays the chosen card during any day",
+    "when the equipped character plays a combat card",
+    "before choosing one as a combat card",
+    "when self's combat card is a sorcery"
+   ],
+   "cardList": [
+    "\"Prima\" Rosa",
+    "Axelle Hubert",
+    "Crystal Eye",
+    "Eager Blade",
+    "Ivy",
+    "Jak-Sen",
+    "Mireli's Revision",
+    "Panzerhand",
+    "Port\u00e9 Travel",
+    "Raise the Stakes",
+    "Yevgeni"
+   ]
+  },
+  {
+   "event": "adversary destroyed / duel ends",
+   "family": "Duels",
+   "cards": 11,
+   "phrases": 9,
+   "moments": {
+    "when": 3,
+    "after": 5,
+    "would": 1
+   },
+   "examples": [
+    "when your adversary's round of a duel ends",
+    "after a duel",
+    "after a duel where your adversary was destroyed",
+    "after your adversary is destroyed",
+    "when a player's adversary is destroyed during a duel at {bazaar}",
+    "after your musketeer destroys their adversary"
+   ],
+   "cardList": [
+    "Bravado",
+    "Edeline Trinken",
+    "Friends at Court",
+    "Glorious",
+    "Gutter Full of Roses",
+    "Oath of Vengeance",
+    "Relentless",
+    "Rough 'em Up",
+    "Takama Siad",
+    "Terrell Brandt",
+    "Victorious"
+   ]
+  },
+  {
+   "event": "gamble",
+   "family": "Duels",
+   "cards": 8,
+   "phrases": 8,
+   "moments": {
+    "when": 7,
+    "after": 1
+   },
+   "examples": [
+    "when they gamble",
+    "when the equipped character gambles during a duel",
+    "when your participant at this location gambles",
+    "after your participant reveals their gambled cards",
+    "when the equipped character gambles",
+    "when this gambles"
+   ],
+   "cardList": [
+    "Assassin's Garb",
+    "Devil Jonah's Bones",
+    "Gallegos Blade",
+    "Ivy",
+    "J\u00e4gerarmbrust",
+    "Sarafina",
+    "The Cat's Glass",
+    "Unravel the Thread"
+   ]
+  },
+  {
+   "event": "challenge refused",
+   "family": "Duels",
+   "cards": 6,
+   "phrases": 6,
+   "moments": {
+    "when": 4,
+    "after": 2
+   },
+   "examples": [
+    "when target opposing non- sorcerer intervenes or refuses a challenge",
+    "when their wounds equal their resolve) when self's challenge is refused",
+    "after your red hand 's challenge is refused",
+    "when your challenge is refused",
+    "when self's challenge is refused",
+    "after self's challenge is refused"
+   ],
+   "cardList": [
+    "Andriana Dondolo",
+    "Joern Keitelsson",
+    "No Mercy",
+    "Relentless",
+    "Sanjay",
+    "Yevgeni"
+   ]
+  },
+  {
+   "event": "technique / maneuver announced or performed",
+   "family": "Duels",
+   "cards": 5,
+   "phrases": 5,
+   "moments": {
+    "when": 2,
+    "after": 2,
+    "would": 1
+   },
+   "examples": [
+    "when the equipped participant's adversary announces a technique",
+    "when the adversary announces a maneuver or technique",
+    "after self perform a maneuver",
+    "after the adversary performs a technique",
+    "when the equipped participant's adversary would resolve a maneuver or technique"
+   ],
+   "cardList": [
+    "Kaspar's Panzerhand",
+    "Let the Sword Decide",
+    "Miyato and Ota",
+    "Severing Arc",
+    "Torres Cloak"
+   ]
+  },
+  {
+   "event": "intervene",
+   "family": "Duels",
+   "cards": 5,
+   "phrases": 5,
+   "moments": {
+    "before": 2,
+    "after": 1,
+    "when": 2
+   },
+   "examples": [
+    "before choosing to intervene",
+    "after your performer intervenes",
+    "when vladislav intervenes",
+    "before intervening",
+    "when your performer intervenes"
+   ],
+   "cardList": [
+    "Odette Dubois d'Arrent",
+    "Passionate",
+    "Sigurd Ulfsen",
+    "Stiletto",
+    "Subtle "
+   ]
+  },
+  {
+   "event": "challenge accepted",
+   "family": "Duels",
+   "cards": 4,
+   "phrases": 4,
+   "moments": {
+    "when": 3,
+    "after": 1
+   },
+   "examples": [
+    "when a challenge is accepted at this location",
+    "after your performer's challenge is accepted",
+    "when accepted",
+    "when a character at this location accepts a challenge"
+   ],
+   "cardList": [
+    "Odette Dubois d'Arrent",
+    "Passionate",
+    "Stand Your Ground",
+    "The Cat's Glass"
+   ]
+  },
+  {
+   "event": "duel starts",
+   "family": "Duels",
+   "cards": 3,
+   "phrases": 4,
+   "moments": {
+    "when": 2,
+    "at": 2
+   },
+   "examples": [
+    "when a duel occurs at this location",
+    "at the beginning of the first round",
+    "when a duel occurs at self's location",
+    "at the start of the first round of the following duel"
+   ],
+   "cardList": [
+    "Andare de Castillo",
+    "Leja Juska",
+    "Unsanctioned Duel"
+   ]
+  },
+  {
+   "event": "pressure / claim",
+   "family": "Locations",
+   "cards": 13,
+   "phrases": 14,
+   "moments": {
+    "when": 8,
+    "after": 5,
+    "would": 1
+   },
+   "examples": [
+    "when self's location is pressured",
+    "when an opponent initiates a pressure",
+    "after an opponent claims this location",
+    "after self's location is claimed",
+    "when a pressure occurs at this location",
+    "when a pressure occurs"
+   ],
+   "cardList": [
+    "Claude de la Roche",
+    "Crash the Party",
+    "Ekaterina Ilyanava",
+    "Inauguration Day",
+    "Loyal",
+    "Meeting of the Minds",
+    "Objection!",
+    "Pavel Ivanov",
+    "Plans within Plans",
+    "Pompon",
+    "Proper Study",
+    "Trial of Faith",
+    "Vantage Point"
+   ]
+  },
+  {
+   "event": "renown added / moved / collected",
+   "family": "Locations",
+   "cards": 3,
+   "phrases": 3,
+   "moments": {
+    "when": 1,
+    "would": 1,
+    "after": 1
+   },
+   "examples": [
+    "when an opponent collects renown from this location",
+    "when a player would collect renown from your performer's location",
+    "after you add a renown to a location"
+   ],
+   "cardList": [
+    "Ekaterina Ilyanava",
+    "Greed",
+    "Urraca de Murrieta"
+   ]
+  },
+  {
+   "event": "moved / would be moved",
+   "family": "Movement",
+   "cards": 18,
+   "phrases": 17,
+   "moments": {
+    "after": 10,
+    "would": 4,
+    "before": 2,
+    "when": 1
+   },
+   "examples": [
+    "after a character moves to rosa's location",
+    "when self would engage from moving",
+    "after self moves to a city location",
+    "when renown would be moved from this location",
+    "after moving home during dusk",
+    "before an opposing character moves from this location"
+   ],
+   "cardList": [
+    "\"Prima\" Rosa",
+    "Angeline Demone",
+    "Angeline D\u00e8mone",
+    "Commanding",
+    "Don Constanzo Scarpa",
+    "Eko Sorridi",
+    "Greed",
+    "Horatio Lockwood",
+    "Jak-Sen",
+    "Julius Caligari",
+    "Kaiser Schnurrbart",
+    "Monet Dant\u00e8s",
+    "Predatory Pursuit",
+    "Schwester Ise",
+    "Sea Legs",
+    "Soline el Gato",
+    "Stubborn",
+    "Ussuran Intrigue"
+   ]
+  },
+  {
+   "event": "phase start/end",
+   "family": "Phases",
+   "cards": 27,
+   "phrases": 9,
+   "moments": {
+    "at": 8,
+    "before": 1
+   },
+   "examples": [
+    "at the end of planning",
+    "at the end of the day",
+    "at the end of high drama",
+    "at the end of dawn",
+    "at the end of dusk",
+    "before the end of the day"
+   ],
+   "cardList": [
+    "A Shared Interest",
+    "Boon",
+    "Burn like Mice",
+    "Cesca del Rosso",
+    "Deal with the Devil",
+    "Devotion",
+    "Don Constanzo Scarpa",
+    "Early Morning Arrangements",
+    "Equal Claim",
+    "Fate's Burden",
+    "Fate's Silence",
+    "Festival of Fools",
+    "Filling the Ranks",
+    "Leshiye of the Wood",
+    "Let Bygones Be Bygones",
+    "Lucas Martinez - Damned",
+    "Motion to Delay",
+    "No Rest for the Wicked",
+    "Oath of Vengeance",
+    "Penya Shows the Way",
+    "Proper Study",
+    "Shackles ",
+    "The Boar's Guile",
+    "The Song of Eisen",
+    "Tomoe Sango",
+    "Under Cover of Night",
+    "Yevgeni"
+   ]
+  },
+  {
+   "event": "engaged / en garde",
+   "family": "States",
+   "cards": 3,
+   "phrases": 3,
+   "moments": {
+    "after": 2,
+    "would": 1
+   },
+   "examples": [
+    "after an opponent's effect engages your other musketeer at this location",
+    "after a character at this location becomes engaged",
+    "when this character would en garde"
+   ],
+   "cardList": [
+    "Aim\u00e9e Barrere",
+    "Blood in the Water",
+    "Fate's Burden"
+   ]
+  },
+  {
+   "event": "player passes",
+   "family": "Turns",
+   "cards": 1,
+   "phrases": 1,
+   "moments": {
+    "after": 1
+   },
+   "examples": [
+    "after an opponent passes"
+   ],
+   "cardList": [
+    "Confusion"
+   ]
+  },
+  {
+   "event": "destroyed",
+   "family": "Wounds & destruction",
+   "cards": 8,
+   "phrases": 8,
+   "moments": {
+    "when": 2,
+    "after": 6
+   },
+   "examples": [
+    "when an opposing character is destroyed",
+    "after your thug at this location is destroyed during a duel or by an opponent's effect",
+    "after your thug is destroyed",
+    "when that character is destroyed",
+    "after your character at a city location is destroyed",
+    "after another character at this location is destroyed"
+   ],
+   "cardList": [
+    "Blood Money",
+    "Desideria Colomberia",
+    "Don Constanzo Scarpa",
+    "Fate's Kiss",
+    "Noble Sacrifice",
+    "Odette Dubois d'Arrent",
+    "The Great Game",
+    "Vissenta Scarpa"
+   ]
+  },
+  {
+   "event": "wounded / would be wounded",
+   "family": "Wounds & destruction",
+   "cards": 7,
+   "phrases": 8,
+   "moments": {
+    "would": 5,
+    "when": 2,
+    "after": 1
+   },
+   "examples": [
+    "when an opponent's ability would wound",
+    "the first time the equipped character would suffer any amount of wounds",
+    "when the equipped character is wounded",
+    "when an opponent's ability would wound the equipped character",
+    "when self participates in a duel or would be wounded",
+    "when an opponent's ability wounds your character"
+   ],
+   "cardList": [
+    "Altruistic",
+    "Breastplate",
+    "Leather Spaulders",
+    "Penya",
+    "Quick Reflexes",
+    "Shield Rite",
+    "Sorte Deck"
+   ]
+  },
+  {
+   "event": "sent to the Locker / discard",
+   "family": "Zones",
+   "cards": 7,
+   "phrases": 7,
+   "moments": {
+    "after": 3,
+    "when": 2,
+    "would": 2
+   },
+   "examples": [
+    "after this card enters a discard pile",
+    "after kristian is recruited or sent to the locker",
+    "after this card is sent to the locker",
+    "when an opposing character is sent to the locker",
+    "when this card would be put in the discard pile",
+    "when your non- mercenary character is sent to the locker"
+   ],
+   "cardList": [
+    "Eager Blade",
+    "Kaptain Kristian",
+    "Lucas Martinez - Doomed",
+    "Matushka's Shears",
+    "Mysta",
+    "Object of Wonder",
+    "Tomas E Spielen"
+   ]
+  }
+ ],
+ "unclustered": [
+  [
+   "when a sorcerer",
+   [
+    "Hexenjagd"
+   ]
+  ],
+  [
+   "when he does",
+   [
+    "Servo Scarpa"
+   ]
+  ],
+  [
+   "when the chosen character is your adversary",
+   [
+    "The Boar's Guile"
+   ]
+  ]
+ ]
+}

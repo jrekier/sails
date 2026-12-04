@@ -76,7 +76,7 @@ export function cleanText(html: string | null | undefined): string | undefined {
  * often followed by reminder text in italics. We look for them at the
  * start of the text or right after a line break.
  */
-const KEYWORDS = ['Brute', 'Negotiable', 'Wealth', 'Unlimited'];
+const KEYWORDS = ['Brute', 'Negotiable', 'Wealth', 'Offhand', 'Unlimited'];
 export function keywordsOf(text: string | undefined): string[] {
   if (!text) return [];
   const lines = text.split(/<br>|<hr>/).map((l) => l.replace(/<[^>]+>/g, '').trim());

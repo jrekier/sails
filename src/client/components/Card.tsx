@@ -1,7 +1,7 @@
 // A single card. With art: the card image. Without (placeholder cards,
 // or the image fails to load): a text version with name and stats.
 // If `card.def` is missing, the server hid it from us: we draw the back.
-import { useState } from 'react';
+import { useState, type DragEvent, type MouseEvent } from 'react';
 import type { CardDef, CardView } from '../../shared/types.ts';
 
 const TYPE_LABEL: Record<string, string> = {
@@ -9,36 +9,77 @@ const TYPE_LABEL: Record<string, string> = {
   mercenary: 'Mercenary', event: 'Event', location: 'Location',
 };
 
-export function Card({ card, onClick, mine, small, selectable, picked, active }: {
-  card: CardView; onClick?: () => void; mine?: boolean; small?: boolean;
-  selectable?: boolean; picked?: boolean; active?: boolean;
+export function Card({ card, onClick, onHover, draggable, mine, small, selectable, picked, active, threat, onTapAttachment, attachmentProps }: {
+  card: CardView; onClick?: (e: MouseEvent) => void; onHover?: (c: CardView | null) => void; draggable?: boolean;
+  mine?: boolean; small?: boolean; selectable?: boolean; picked?: boolean; active?: boolean;
+  threat?: number; // duel threat on this character
+  onTapAttachment?: (a: CardView, e: MouseEvent) => void;                      // click an attachment peeking out
+  attachmentProps?: (a: CardView) => { selectable?: boolean; picked?: boolean }; // when a prompt asks for one
 }) {
   const d = card.def;
   const [broken, setBroken] = useState(false);
   const showArt = d?.image && !broken;
   const classes = ['card', small && 'small', card.engaged && 'engaged', !d && 'back', showArt && 'art',
     card.faceDown && d && 'facedown-known', d?.type, mine === false && 'theirs',
-    selectable && 'selectable', picked && 'picked', active && 'dueling'].filter(Boolean).join(' ');
+    selectable && 'selectable', picked && 'picked', active && 'dueling', draggable && 'draggable'].filter(Boolean).join(' ');
+  const onDragStart = (e: DragEvent) => { e.dataTransfer.setData('text/card', card.uuid); e.dataTransfer.effectAllowed = 'move'; onHover?.(null); };
 
+  const atts = card.attachments ?? [];
   return (
-    <div className="card-slot" data-engaged={card.engaged || undefined}>
-      {card.attachments && card.attachments.length > 0 && (
-        <div className="attached" title={card.attachments.map((a) => a.def?.name).join(', ')}>
-          {card.attachments.map((a) => <span key={a.uuid}>{a.def?.name}</span>)}
-        </div>
-      )}
-      <button className={classes} onClick={onClick} title={d ? `${d.name}${d.title ? ` · ${d.title}` : ''}` : 'Hidden card'}>
+    <div className="card-slot" data-uuid={card.uuid} data-engaged={card.engaged || undefined} data-attached={atts.length || undefined}
+      style={atts.length ? { ['--atts' as string]: atts.length } : undefined}
+      onMouseEnter={() => d && onHover?.(card)} onMouseLeave={() => onHover?.(null)}>
+      {/* Attachments are tucked behind the character, their top strip peeking out above it,
+          like on the table. Each one is its own card: hover it for the close-up, click for its menu. */}
+      {atts.map((a, i) => <Attachment key={a.uuid} a={a} i={atts.length - 1 - i} small={small} onHover={onHover}
+        onClick={onTapAttachment ? (e) => { e.stopPropagation(); onTapAttachment(a, e); } : undefined} {...attachmentProps?.(a)} />)}
+      <button className={classes} onClick={onClick} draggable={draggable} onDragStart={draggable ? onDragStart : undefined}>
         {!d ? <span className="back-mark">⚓</span>
           : showArt ? <img src={d.image} alt={d.name} loading="lazy" draggable={false} onError={() => setBroken(true)} />
           : <TextFace d={d} />}
         {card.faceDown && d && <span className="fd-tag">facedown</span>}
         {card.wounds > 0 && <span className="wounds">{card.wounds}</span>}
       </button>
+      {threat !== undefined && threat > 0 && <ThreatPile n={threat} />}
     </div>
   );
 }
 
-function TextFace({ d }: { d: CardDef }) {
+/** One attachment peeking out from behind its character (`i` = 0 is the nearest). */
+function Attachment({ a, i, small, onHover, onClick, selectable, picked }: {
+  a: CardView; i: number; small?: boolean; onHover?: (c: CardView | null) => void; onClick?: (e: MouseEvent) => void;
+  selectable?: boolean; picked?: boolean;
+}) {
+  const d = a.def;
+  const [broken, setBroken] = useState(false);
+  const classes = ['card', 'peek', small && 'small', !d && 'back', d?.image && !broken && 'art', a.engaged && 'peek-engaged',
+    selectable && 'selectable', picked && 'picked'].filter(Boolean).join(' ');
+  return (
+    <button className={classes} data-uuid={a.uuid} style={{ ['--i' as string]: i }} onClick={onClick} title={d?.name}
+      onMouseEnter={(e) => { e.stopPropagation(); if (d) onHover?.(a); }} onMouseLeave={(e) => { e.stopPropagation(); onHover?.(null); }}>
+      {!d ? null : d.image && !broken
+        ? <img src={d.image} alt={d.name} loading="lazy" draggable={false} onError={() => setBroken(true)} />
+        : <TextFace d={d} />}
+    </button>
+  );
+}
+
+/**
+ * Threat tokens: a little pile of red markers sitting on a duelist.
+ * Each token has its own key, so new ones "pop" in when threat arrives.
+ */
+export function ThreatPile({ n, big }: { n: number; big?: boolean }) {
+  if (n <= 0) return null;
+  const shown = Math.min(n, 8);
+  return (
+    <div className={`threat-pile ${big ? 'big' : ''}`} title={`${n} threat`}>
+      {Array.from({ length: shown }).map((_, i) => <span key={i} className="threat-token" style={{ ['--i' as string]: i }} />)}
+      <b>{n}</b>
+    </div>
+  );
+}
+
+export function TextFace({ d }: { d: CardDef }) {
   return (
     <>
       <div className="c-name">{d.name}</div>
@@ -72,4 +113,41 @@ export function Stats({ d }: { d: CardDef }) {
 export function RulesText({ text }: { text?: string }) {
   if (!text) return null;
   return <p className="rules" dangerouslySetInnerHTML={{ __html: text }} />;
+}
+
+/**
+ * The big preview shown in a fixed spot while hovering a card (like Jigoku).
+ * Shows the art (or a large text card) plus what the art can't: current
+ * stats, wounds, modifiers, attachments, and the rules text for text cards.
+ */
+/**
+ * Is this card's text automated? Shown under the big preview, so players
+ * know when the engine resolves the card and when they apply it by hand.
+ */
+export function AutoBadge({ card }: { card: CardView }) {
+  if (!card.def?.text || !card.auto) return null;
+  if (card.auto === 'full') return <div className="auto-badge full" title="The engine resolves this card's text">⚙ Automated</div>;
+  if (card.auto === 'partial') return <div className="auto-badge partial" title="Part of the text is resolved by hand">⚙ Automated, except {card.manual}</div>;
+  return <div className="auto-badge none" title="Resolve this card's text with the manual tools">✋ Resolve this card by hand</div>;
+}
+
+export function Preview({ card }: { card: CardView }) {
+  const d = card.def!;
+  const [broken, setBroken] = useState(false);
+  return (
+    <div className="preview">
+      {d.image && !broken
+        ? <img src={d.image} alt={d.name} onError={() => setBroken(true)} />
+        : <div className="preview-text card"><TextFace d={d} /><RulesText text={d.text} /></div>}
+      <AutoBadge card={card} />
+      {(card.stats || card.wounds > 0 || card.attachments?.length || card.engaged) && (
+        <div className="preview-info">
+          {card.stats && <span className="pi-stats">♥{card.stats.resolve} ⚔{card.stats.combat} ✦{card.stats.finesse} ♛{card.stats.influence}</span>}
+          {card.wounds > 0 && <span className="pi-wounds">{card.wounds} wound{card.wounds > 1 ? 's' : ''}</span>}
+          {card.engaged && <span>engaged</span>}
+          {card.attachments?.map((a) => <span key={a.uuid}>+ {a.def?.name}</span>)}
+        </div>
+      )}
+    </div>
+  );
 }

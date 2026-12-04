@@ -2,46 +2,86 @@
 // High Drama actions.
 //
 // `available()` lists every action the player with priority can take
-// right now. The browser shows these as menu items. `perform()` only
-// accepts an action that is in that list: so the list IS the rules
-// check, written once, and the UI can never offer an illegal move.
+// right now. The browser shows these as menu items. When the player
+// picks one, the game process (flow.ts) checks it is in that list and
+// runs `perform()`: so the list IS the rules check, written once, and
+// the UI can never offer an illegal move.
 //
 // Rulebook actions: Move, Claim, Challenge, Recruit, Equip, use a Card
 // Action, Pass. Wealth costs are paid by discarding cards from hand
 // (Wealth cards count 2 and go to The Locker); Negotiable cards can be
 // parleyed by engaging your en garde non-Mercenary characters there.
+//
+// Card Actions: if the card has a script (src/server/cards/), the
+// engine resolves it; otherwise the player resolves the text by hand.
 // ─────────────────────────────────────────────────────────────
 import type { Game, PlayerState } from '../Game.ts';
 import {
-  num, stat, isDash, isBrute, isMercenary, isCharacter, hasKeyword, wealthValue, slotOf, type CardInstance,
+  stat, isDash, isBrute, isCharacter, hasKeyword, isOffhand, type CardInstance,
 } from './stats.ts';
-import { checkCrewCap, enterPhase } from './flow.ts';
-import { startDuel } from './duel.ts';
+import { crewCap } from './flow.ts';
+import { challenge } from './duel.ts';
+import { abilitiesOf, canAfford, canUse, costOf as engineCost, newCtx, payWealth, useAbility } from '../engine/abilities.ts';
+import { ADJACENT, canControl, claim, engage, equip, move, pressure, pressureTotals, recruit } from '../engine/effects.ts';
+import { scriptFor } from '../engine/registry.ts';
+import { cannot, modsOf } from '../engine/modifiers.ts';
+import { happen } from '../engine/events.ts';
+import type { Proc } from '../engine/proc.ts';
 import type { AvailableAction, HDAction, LocationId } from '../../shared/types.ts';
 
-/** The Forums sits between The Docks and The Grand Bazaar. Every Home touches all three. */
-const ADJACENT: Record<LocationId, LocationId[]> = { docks: ['forums'], forums: ['docks', 'bazaar'], bazaar: ['forums'] };
+export { ADJACENT };
 
-const hasAction = (c: CardInstance) => /Action:/.test(c.def.text ?? '');
-const costOf = (c: CardInstance) => Math.max(0, num(c.def.cost));
-
-/** Influence each player brings to a location (all their characters there, engaged or not). */
-export function pressure(g: Game, loc: LocationId) {
-  const out: Record<string, number> = Object.fromEntries(g.players.map((p) => [p.id, 0]));
-  for (const c of g.location(loc)!.cards) if (c.controller && isCharacter(c)) out[c.controller] += stat(c, 'influence');
-  return out;
-}
+const hasActionText = (c: CardInstance) => /Action:/.test(c.def.text ?? '');
 
 export function available(g: Game, me: PlayerState): AvailableAction[] {
-  if (g.phase !== 'highDrama' || g.priority !== me.id || g.prompts.length || g.duel || g.winner) return [];
+  if (g.phase !== 'highDrama' || g.priority !== me.id || !g.awaitingTurn || g.prompts.length || g.duel || g.winner) return [];
   const out: AvailableAction[] = [{ label: 'Pass', card: null, action: { kind: 'pass' } }];
   const mine = g.charactersOf(me.id);
-  const handValue = (except?: CardInstance) => me.zones.hand.filter((c) => c !== except).reduce((s, c) => s + wealthValue(c), 0);
-  const parleyAt = (loc: LocationId | null) => (loc ? g.location(loc)!.cards
-    .filter((c) => c.controller === me.id && isCharacter(c) && !isMercenary(c) && !c.engaged)
-    .reduce((s, c) => s + stat(c, 'influence'), 0) : 0);
-  const afford = (cost: number, except?: CardInstance, parley = 0) =>
-    handValue(except) + parley >= cost ? undefined : `can't afford: costs ${cost}`;
+  const costOf = (c: CardInstance, host?: CardInstance) => engineCost(g, c, me.id, host);
+  const afford = (cost: number, opts: Parameters<typeof canAfford>[3] = {}) =>
+    canAfford(g, me.id, cost, opts) ? undefined : `can't afford: costs ${cost}`;
+
+  /** Card Actions: scripted ones are resolved by the engine, others by hand. */
+  const cardActions = (x: CardInstance, menuCard: string) => {
+    const script = scriptFor(x.def);
+    if (script) {
+      abilitiesOf(x).forEach((ab, i) => {
+        if (ab.type !== 'action') return;
+        if (canUse(g, newCtx(g, x, ab, me.id))) out.push({ label: `${x.def.name}: ${ab.label}`, card: menuCard, action: { kind: 'useAbility', target: x.uuid, ability: i } });
+      });
+      if (!script.manual) return;
+    }
+    if (hasActionText(x) && x.def.type !== 'risk') out.push({ label: `Use ${x.def.name}'s Action (resolve the text yourself)`, card: menuCard, action: { kind: 'useAbility', target: x.uuid } });
+  };
+
+  /**
+   * Who an attachment may be equipped to: your characters, unless its text says otherwise
+   * ("May only equip to your Duelist", "May equip to any non-Leader character": CardScript.canEquip/equipsOpponents).
+   */
+  const hostsFor = (a: CardInstance) => {
+    const s = scriptFor(a.def);
+    let pool = s?.equipsOpponents ? g.players.flatMap((p) => g.charactersOf(p.id)) : mine;
+    if (isOffhand(a.def)) pool = pool.filter((h) => !cannot(g, 'equipOffhand', h)); // Wayland Greywall
+    return s?.canEquip ? pool.filter((h) => s.canEquip!(g, a, h, me.id)) : pool;
+  };
+
+  /**
+   * Who `c` may target with the Challenge action. Normally: enemy characters at the same location.
+   * Cards widen it (Servo: characters opposing your Red Hands at adjacent locations), narrow it
+   * (Wilhelm: only Villains, Sorcerers and Monsters) or force it (Vladislav must be the target).
+   */
+  const challengeTargets = (c: CardInstance, where: LocationId): CardInstance[] => {
+    const ok = (x: CardInstance) => !!x.controller && x.controller !== me.id && isCharacter(x) && !x.faceDown && !cannot(g, 'beChallenged', x) && !cannot(g, 'beChallengedCombat', x);
+    let list = g.location(where)!.cards.filter(ok);
+    const must = modsOf(g, 'mustTarget');
+    const forced = list.filter((x) => must.some((m) => m.applies(x)));
+    if (forced.length) list = forced;
+    for (const m of modsOf(g, 'challengeReach').filter((m) => m.applies(c))) list.push(...m.targets(c).filter((x) => ok(x) && !list.includes(x)));
+    for (const m of modsOf(g, 'challengeLimit').filter((m) => m.applies(c))) list = list.filter(m.allowed);
+    return list;
+  };
+  /** "May issue a challenge even while engaged" (Carmella, once per Day). */
+  const engagedOk = (c: CardInstance) => modsOf(g, 'whileEngaged').some((m) => m.applies(c) && (!m.oncePerDay || !g.usedDay.has(m.oncePerDay)));
 
   for (const c of mine) {
     const where = g.whereIs(c);
@@ -54,197 +94,155 @@ export function available(g: Game, me: PlayerState): AvailableAction[] {
         out.push({ label: `Move to ${name}${where === 'home' ? '' : ' (engages)'}`, card: c.uuid, action: { kind: 'move', performer: c.uuid, to } });
       }
     }
-    if (where !== 'home' && !c.engaged) {
+    if (where !== 'home' && (!c.engaged || engagedOk(c))) {
       // Claim: engage, then pressure with Influence; strictly highest wins.
-      if (!isDash(c, 'influence')) {
-        const pr = pressure(g, where);
-        const theirs = Math.max(...Object.entries(pr).filter(([id]) => id !== me.id).map(([, v]) => v));
+      if (!c.engaged && !isDash(c, 'influence') && canControl(g, where)) {
+        const pr = pressureTotals(g, where, 'influence', me.id, c);
+        const theirs = Math.max(0, ...Object.entries(pr).filter(([id]) => id !== me.id).map(([, v]) => v));
         out.push({ label: `Claim ${g.location(where)!.name} (Influence ${pr[me.id]} vs ${theirs})`, card: c.uuid, action: { kind: 'claim', performer: c.uuid } });
       }
       // Challenge: engage, duel an opposing character at the same location.
-      if (!isDash(c, 'combat')) {
-        for (const t of g.location(where)!.cards.filter((x) => x.controller && x.controller !== me.id && isCharacter(x))) {
+      if (!isDash(c, 'combat') && !cannot(g, 'issueCombatChallenge', c) && !cannot(g, 'issueChallenge', c)) {
+        for (const t of challengeTargets(c, where)) {
           out.push({ label: `Challenge ${t.def.name} (Combat ${stat(c, 'combat')} vs ${stat(t, 'combat')})`, card: c.uuid, action: { kind: 'challenge', performer: c.uuid, target: t.uuid } });
         }
       }
     }
-    for (const x of [c, ...c.attachments]) {
-      if (hasAction(x)) out.push({ label: `Use ${x === c ? 'an' : `${x.def.name}'s`} Action (resolve the text yourself)`, card: c.uuid, action: { kind: 'useAbility', target: x.uuid } });
-    }
+    // Attachments can be clicked on the table, so their Actions are in their own menu.
+    for (const x of [c, ...c.attachments]) cardActions(x, x.uuid);
   }
 
   // Cards in hand.
   for (const h of me.zones.hand) {
     const cost = costOf(h);
     if (h.def.type === 'attachment') {
-      for (const c of mine) out.push({ label: `Equip to ${c.def.name} (cost ${cost})`, card: h.uuid, action: { kind: 'equip', performer: c.uuid, target: h.uuid }, disabled: afford(cost, h) });
+      for (const c of hostsFor(h)) { const k = costOf(h, c); out.push({ label: `Equip to ${c.def.name} (cost ${k})`, card: h.uuid, action: { kind: 'equip', performer: c.uuid, target: h.uuid }, disabled: afford(k, { exclude: h }) }); }
     } else if (isCharacter(h) && isBrute(h)) {
-      out.push({ label: `Bring into play at Home (cost ${cost})`, card: h.uuid, action: { kind: 'playBrute', target: h.uuid }, disabled: afford(cost, h) });
-    } else if (h.def.type === 'risk' && hasAction(h)) {
-      out.push({ label: `Play for its Action (cost ${cost}, then resolve the text yourself)`, card: h.uuid, action: { kind: 'playRisk', target: h.uuid }, disabled: afford(cost, h) });
+      out.push({ label: `Bring into play at Home (cost ${cost})`, card: h.uuid, action: { kind: 'playBrute', target: h.uuid }, disabled: afford(cost, { exclude: h }) });
+    } else if (h.def.type === 'risk') {
+      if (scriptFor(h.def)) cardActions(h, h.uuid);
+      else if (hasActionText(h)) out.push({ label: `Play for its Action (cost ${cost}, then resolve the text yourself)`, card: h.uuid, action: { kind: 'playRisk', target: h.uuid }, disabled: afford(cost, { exclude: h }) });
     }
   }
+  // Cards in your Home that aren't characters (e.g. an event card put there).
+  for (const x of me.zones.home.filter((c) => !isCharacter(c) && !c.faceDown)) cardActions(x, x.uuid);
 
-  // Available City cards where you have a character.
+  // City cards where you have a character.
   for (const loc of g.locations) {
     const here = mine.filter((c) => g.whereIs(c) === loc.id);
     if (!here.length) continue;
     for (const x of loc.cards.filter((c) => c.controller === null)) {
       const cost = costOf(x);
-      const parley = hasKeyword(x.def, 'Negotiable') ? parleyAt(loc.id) : 0;
-      if (isCharacter(x)) out.push({ label: `Recruit (cost ${cost}${parley ? ', Negotiable' : ''})`, card: x.uuid, action: { kind: 'recruit', target: x.uuid }, disabled: afford(cost, undefined, parley) });
-      if (x.def.type === 'attachment') for (const c of here) out.push({ label: `Equip to ${c.def.name} (cost ${cost})`, card: x.uuid, action: { kind: 'equip', performer: c.uuid, target: x.uuid }, disabled: afford(cost) });
-      if ((x.def.type === 'event' || x.def.type === 'location') && hasAction(x)) out.push({ label: 'Use its Action (resolve the text yourself)', card: x.uuid, action: { kind: 'useAbility', target: x.uuid } });
+      const negotiableAt = hasKeyword(x.def, 'Negotiable') ? loc.id : null;
+      if (isCharacter(x)) out.push({ label: `Recruit (cost ${cost}${negotiableAt ? ', Negotiable' : ''})`, card: x.uuid, action: { kind: 'recruit', target: x.uuid }, disabled: afford(cost, { negotiableAt }) });
+      if (x.def.type === 'attachment') for (const c of hostsFor(x).filter((h) => here.includes(h))) { const k = costOf(x, c); out.push({ label: `Equip to ${c.def.name} (cost ${k})`, card: x.uuid, action: { kind: 'equip', performer: c.uuid, target: x.uuid }, disabled: afford(k) }); }
+      if (x.def.type === 'event' || x.def.type === 'location') cardActions(x, x.uuid);
     }
+  }
+  // An extra action that one character must perform ("they may perform another action. It must be
+  // performed and they must be the performer", Bloody Entrance): only actions they perform. Card
+  // Actions are already filtered (engine/abilities.ts performers). Pass only if there's nothing else.
+  if (g.turnPerformer) {
+    const p = g.turnPerformer;
+    const theirs = out.filter((a) => (a.action.kind === 'useAbility' && a.action.ability !== undefined)
+      || ((a.action.kind === 'move' || a.action.kind === 'claim' || a.action.kind === 'challenge') && a.action.performer === p));
+    return theirs.some((a) => !a.disabled) ? theirs : out.filter((a) => a.action.kind === 'pass');
   }
   return out;
 }
 
-/** Validate against `available()`, then carry the action out. */
-export function perform(g: Game, me: PlayerState, action: HDAction): string | null {
+/** Is this action in the list? Returns an error message, or null. */
+export function validate(g: Game, me: PlayerState, action: HDAction): string | null {
   const key = JSON.stringify(action);
   const match = available(g, me).find((a) => JSON.stringify(a.action) === key);
   if (!match) return g.priority !== me.id ? "It's not your turn" : 'That action is not possible right now';
   if (match.disabled) return `Not possible: ${match.disabled}`;
-
-  const card = (uuid: string) => g.find(uuid)!.card;
-  switch (action.kind) {
-    case 'pass': {
-      g.passes++;
-      g.addLog(`${me.name} passes.`);
-      if (g.passes >= g.players.length) { g.addLog('Everyone has passed in a row: High Drama ends.'); enterPhase(g, 'plunder'); }
-      else g.priority = g.nextPlayer(me.id);
-      return null;
-    }
-    case 'move': {
-      const c = card(action.performer);
-      const from = g.whereIs(c);
-      if (from !== 'home') c.engaged = true;
-      g.relocate(c, action.to === 'home' ? g.homeOf(c) : g.location(action.to)!.cards);
-      g.addLog(`${me.name} moves ${c.def.name} to ${action.to === 'home' ? 'Home' : g.location(action.to)!.name}${from !== 'home' ? ' (engaged)' : ''}.`);
-      return endAction(g, me);
-    }
-    case 'claim': {
-      const c = card(action.performer);
-      const loc = g.location(g.whereIs(c) as LocationId)!;
-      c.engaged = true;
-      const pr = pressure(g, loc.id);
-      const mineP = pr[me.id];
-      const best = Math.max(...Object.entries(pr).filter(([id]) => id !== me.id).map(([, v]) => v));
-      if (mineP > best) { loc.controller = me.id; g.addLog(`${c.def.name} claims ${loc.name}: Influence ${mineP} vs ${best}. ${me.name} controls it.`); }
-      else g.addLog(`${c.def.name} tries to claim ${loc.name} but fails: Influence ${mineP} vs ${best} (must be strictly higher).`);
-      return endAction(g, me);
-    }
-    case 'challenge': {
-      const c = card(action.performer);
-      c.engaged = true;
-      startDuel(g, c, card(action.target), 'combat', () => endAction(g, me));
-      return null;
-    }
-    case 'recruit': {
-      const m = card(action.target);
-      const loc = g.whereIs(m) as LocationId;
-      return pay(g, me, m, { negotiableAt: hasKeyword(m.def, 'Negotiable') ? loc : null }, () => {
-        m.controller = me.id; m.engaged = false;
-        g.addLog(`${me.name} recruits ${m.def.name} at ${g.location(loc)!.name}.`);
-        checkCrewCap(g, me.id, () => endAction(g, me));
-      });
-    }
-    case 'equip': {
-      const host = card(action.performer);
-      const a = card(action.target);
-      return pay(g, me, a, { exclude: a }, () => {
-        g.detach(a);
-        a.controller = me.id; a.engaged = false; a.faceDown = false;
-        const slot = slotOf(a.def);
-        if (slot) for (const old of host.attachments.filter((x) => slotOf(x.def) === slot)) {
-          g.addLog(`${old.def.name} is destroyed: ${host.def.name} can only have one ${slot}.`);
-          g.discard(old);
-        }
-        host.attachments.push(a);
-        g.addLog(`${me.name} equips ${a.def.name} to ${host.def.name}.`);
-        return endAction(g, me);
-      });
-    }
-    case 'playBrute': {
-      const b = card(action.target);
-      return pay(g, me, b, { exclude: b }, () => {
-        g.relocate(b, me.zones.home);
-        g.addLog(`${me.name} brings ${b.def.name} into play at Home (Brute).`);
-        return endAction(g, me);
-      });
-    }
-    case 'playRisk': {
-      const r = card(action.target);
-      return pay(g, me, r, { exclude: r }, () => {
-        g.addLog(`${me.name} plays ${r.def.name}. Resolve its text now: ${stripTags(r.def.text)}`);
-        g.discard(r);
-        return endAction(g, me);
-      });
-    }
-    case 'useAbility': {
-      const x = card(action.target);
-      g.addLog(`${me.name} uses ${x.def.name}'s Action. Resolve it now (manual tools): ${stripTags(x.def.text)}`);
-      return endAction(g, me);
-    }
-  }
-}
-
-/** An action is done: priority passes clockwise and the pass streak resets. */
-export function endAction(g: Game, me: PlayerState): null {
-  if (g.phase !== 'highDrama' || g.winner) return null;
-  g.passes = 0;
-  g.priority = g.nextPlayer(me.id);
   return null;
 }
 
 /**
- * Pay a wealth cost: ask the player which cards to discard. Parley
- * buttons appear for Negotiable cards. Cancel = the action never happened.
+ * Carry out a validated action. Returns false if the player backed out
+ * (e.g. cancelled paying a cost): then it's still their turn.
  */
-function pay(g: Game, me: PlayerState, forCard: CardInstance, opts: { exclude?: CardInstance; negotiableAt?: LocationId | null }, then: () => void): string | null {
-  let remaining = costOf(forCard);
-  if (remaining === 0) { then(); return null; }
-  const askPayment = () => {
-    const hand = me.zones.hand.filter((c) => c !== opts.exclude);
-    const parleyers = opts.negotiableAt ? g.location(opts.negotiableAt)!.cards
-      .filter((c) => c.controller === me.id && isCharacter(c) && !isMercenary(c) && !c.engaged) : [];
-    g.ask({
-      player: me.id,
-      title: `Pay ${remaining} wealth for ${forCard.def.name}`,
-      text: 'Select cards from your hand to discard. Each is worth 1; <b>Wealth</b> cards are worth 2 and go to The Locker.'
-        + (parleyers.length ? '<br>Negotiable: you may <b>parley</b>: engage a non-Mercenary character here to reduce the cost by their Influence.' : ''),
-      select: { uuids: hand.map((c) => c.uuid), min: 0, max: hand.length },
-      buttons: [
-        { id: 'pay', label: 'Pay', primary: true },
-        ...parleyers.map((c) => ({ id: `parley:${c.uuid}`, label: `Parley: engage ${c.def.name} (−${stat(c, 'influence')})` })),
-        { id: 'cancel', label: 'Cancel' },
-      ],
-      waiting: `Waiting for ${me.name} to pay a cost`,
-      handle: (choice, uuids) => {
-        if (choice === 'cancel') { g.addLog(`${me.name} changes their mind.`); return null; }
-        if (choice.startsWith('parley:')) {
-          const c = parleyers.find((x) => `parley:${x.uuid}` === choice);
-          if (!c) return 'That character cannot parley';
-          c.engaged = true;
-          remaining = Math.max(0, remaining - stat(c, 'influence'));
-          g.addLog(`${c.def.name} parleys: the cost drops to ${remaining}.`);
-          if (remaining === 0) then(); else askPayment();
-          return null;
-        }
-        const chosen = hand.filter((c) => uuids.includes(c.uuid));
-        const value = chosen.reduce((s, c) => s + wealthValue(c), 0);
-        if (value < remaining) return `Not enough: you selected ${value}, the cost is ${remaining}`;
-        if (chosen.some((c) => value - wealthValue(c) >= remaining)) return 'You selected more cards than you need';
-        for (const c of chosen) { if (wealthValue(c) === 2) g.toLocker(c); else g.discard(c); }
-        g.addLog(`${me.name} pays ${remaining} by discarding ${chosen.map((c) => c.def.name).join(', ')}.`);
-        then();
-        return null;
-      },
-    });
-  };
-  askPayment();
-  return null;
+export function* perform(g: Game, me: PlayerState, action: HDAction): Proc<boolean> {
+  const card = (uuid: string) => g.find(uuid)!.card;
+  const costOf = (c: CardInstance, host?: CardInstance) => engineCost(g, c, me.id, host);
+  switch (action.kind) {
+    case 'pass': {
+      yield* happen(g, { type: 'pass', player: me.id }, () => { g.addLog(`${me.name} passes.`); });
+      return true;
+    }
+    case 'move': {
+      const c = card(action.performer);
+      const from = g.whereIs(c);
+      if (from !== 'home') yield* engage(g, c, null, { reason: 'move' });
+      yield* move(g, c, action.to, null, { log: `${me.name} moves ${c.def.name} to ${action.to === 'home' ? 'Home' : g.location(action.to)!.name}${from !== 'home' ? ' (engaged)' : ''}.` });
+      return true;
+    }
+    case 'claim': {
+      const c = card(action.performer);
+      const loc = g.whereIs(c) as LocationId;
+      yield* engage(g, c, null);
+      g.addLog(`${c.def.name} tries to claim ${g.location(loc)!.name}.`);
+      if (yield* pressure(g, loc, me.id, 'influence', c, null)) yield* claim(g, loc, me.id, null);
+      else g.addLog('The claim fails: Influence must be strictly higher.');
+      return true;
+    }
+    case 'challenge': {
+      const c = card(action.performer);
+      const t = card(action.target);
+      // Challenging while engaged (Carmella) uses up her once per Day.
+      if (c.engaged) for (const m of modsOf(g, 'whileEngaged').filter((m) => m.applies(c) && m.oncePerDay)) g.usedDay.add(m.oncePerDay!);
+      yield* engage(g, c, null);
+      // A challenge to an adjacent location (Servo Scarpa): "When he does, move him there."
+      const tw = g.whereIs(t);
+      if (tw && tw !== g.whereIs(c)) yield* move(g, c, tw, null);
+      yield* challenge(g, c, t, 'combat', null);
+      return true;
+    }
+    case 'recruit': {
+      const m = card(action.target);
+      const loc = g.whereIs(m) as LocationId;
+      const paid = yield* payWealth(g, me.id, costOf(m), m.def.name, { negotiableAt: hasKeyword(m.def, 'Negotiable') ? loc : null, card: m });
+      if (!paid) return false;
+      yield* recruit(g, m, me.id, null);
+      yield* crewCap(g, me.id);
+      return true;
+    }
+    case 'equip': {
+      const host = card(action.performer);
+      const a = card(action.target);
+      if (!(yield* payWealth(g, me.id, costOf(a, host), a.def.name, { exclude: a, card: a }))) return false;
+      yield* equip(g, host, a, me.id, null);
+      return true;
+    }
+    case 'playBrute': {
+      const b = card(action.target);
+      if (!(yield* payWealth(g, me.id, costOf(b), b.def.name, { exclude: b, card: b }))) return false;
+      yield* happen(g, { type: 'enterPlay', card: b, player: me.id }, () => {
+        g.relocate(b, me.zones.home);
+        b.controller = me.id;
+        g.addLog(`${me.name} brings ${b.def.name} into play at Home (Brute).`);
+      });
+      return true;
+    }
+    case 'playRisk': {
+      const r = card(action.target);
+      if (!(yield* payWealth(g, me.id, costOf(r), r.def.name, { exclude: r, card: r }))) return false;
+      g.addLog(`${me.name} plays ${r.def.name}. Resolve its text now: ${stripTags(r.def.text)}`);
+      g.discard(r);
+      return true;
+    }
+    case 'useAbility': {
+      const x = card(action.target);
+      if (action.ability === undefined) {
+        g.addLog(`${me.name} uses ${x.def.name}'s Action. Resolve it now (manual tools): ${stripTags(x.def.text)}`);
+        return true;
+      }
+      const ab = abilitiesOf(x)[action.ability];
+      return !!ab && (yield* useAbility(g, x, ab, me.id));
+    }
+  }
 }
 
 export const stripTags = (t?: string) => (t ?? '').replace(/<br>|<hr>/g, ' ').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();

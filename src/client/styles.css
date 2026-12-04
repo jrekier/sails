@@ -43,6 +43,8 @@ input, select { font: inherit; background: rgba(5,12,20,.7); color: var(--text);
 .games { list-style: none; padding: 0; display: grid; gap: 8px; }
 .games li { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(19,36,58,.85); padding: 10px 12px; border-radius: 8px; }
 .deck-link { font-size: 12px; }
+.solo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seat-switch { border-color: var(--me); color: #9fe3d9; }
 .credits { color: var(--muted); font-size: 11px; text-align: center; margin-top: 30px; line-height: 1.5; }
 .credits a { color: var(--brass); }
 
@@ -216,8 +218,16 @@ input, select { font: inherit; background: rgba(5,12,20,.7); color: var(--text);
 .c-combat { margin-top: auto; color: #7a2f22; }
 .fd-tag { position: absolute; bottom: 4px; left: 4px; right: 4px; background: rgba(0,0,0,.7); color: var(--brass); font-size: 9px; text-align: center; border-radius: 3px; }
 .wounds { position: absolute; top: 4px; right: 4px; z-index: 2; background: radial-gradient(circle at 35% 30%, #e0473a, #8e1a12); color: #fff; border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; font-weight: 700; font-size: 11px; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
-.attached { position: absolute; bottom: -4px; left: 2px; right: 2px; z-index: 2; display: grid; gap: 1px; pointer-events: none; }
-.attached span { background: rgba(43,33,22,.92); color: var(--parchment); font-size: 9px; padding: 1px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Attachments: tucked behind their character, the top strip (name, cost) peeking out above it.
+   The slot grows upward by one strip per attachment so nothing overlaps the row above. */
+.card-slot[data-attached] { --peek: calc(var(--ch) * 0.2); padding-top: calc(var(--peek) * var(--atts)); align-items: flex-end; }
+.card-slot[data-attached]:has(> .card.small) { --peek: calc(var(--sch) * 0.2); }
+.card.peek { position: absolute; left: 50%; top: calc(var(--peek) * var(--i)); transform: translateX(-50%); z-index: 0;
+  box-shadow: 0 2px 6px rgba(0,0,0,.5); filter: brightness(.95); transition: transform .12s, filter .12s; }
+.card.peek:hover { transform: translateX(-50%) translateY(-4px); filter: brightness(1.1); }
+.card.peek.peek-engaged { filter: brightness(.7) saturate(.6); }
+.card.peek.peek-engaged::after { content: '⟳'; position: absolute; top: 2px; right: 4px; font-size: 11px; color: var(--parchment); }
+.card-slot[data-attached] > .card:not(.peek) { position: relative; z-index: 1; }
 
 /* ── Overlays (card menu, pile viewer) ────────────────────── */
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
@@ -274,3 +284,334 @@ input, select { font: inherit; background: rgba(5,12,20,.7); color: var(--text);
   .menu-head { flex-direction: column; }
   .big-art { width: 70%; align-self: center; }
 }
+
+/* ── Lighter interaction (mouse) ──────────────────────────────
+   Hover a card → big preview in a fixed spot over the sidebar.
+   Click → small popover by the cursor. Drag → move. */
+.preview { position: fixed; left: 8px; top: 50%; transform: translateY(-50%); z-index: 15; width: 250px; pointer-events: none;
+  display: grid; gap: 6px; filter: drop-shadow(0 12px 30px rgba(0,0,0,.7)); animation: fade-in .12s ease-out; }
+.preview img { width: 100%; border-radius: 12px; display: block; }
+.preview-text.card { width: 100%; height: auto; aspect-ratio: 5 / 7; font-size: 14px; padding: 12px; gap: 8px; }
+.preview-text .rules { font-size: 12px; line-height: 1.35; }
+.preview-info { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.auto-badge { margin: 6px auto; width: fit-content; max-width: 100%; text-align: center; font-size: 12px; padding: 2px 10px; border-radius: 10px; background: rgba(10,18,30,.95); border: 1px solid var(--brass-dim); }
+.auto-badge.full { color: #9fd8a8; border-color: #4f8a5a; }
+.auto-badge.partial { color: #e8cf8a; }
+.auto-badge.none { color: #c9b8a0; opacity: .85; }
+.preview-info span { background: rgba(10,18,30,.95); border: 1px solid var(--brass-dim); border-radius: 10px; padding: 2px 8px; font-size: 12px; }
+.pi-stats { color: var(--brass); font-weight: 600; }
+.pi-wounds { color: #ff8a75; border-color: #a3261c !important; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.pop-catcher { position: fixed; inset: 0; z-index: 20; }
+.popover { position: fixed; background: rgba(12,22,36,.98); border: 1px solid var(--brass-dim); border-radius: 10px; padding: 6px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.6); display: grid; gap: 4px; max-height: 70vh; overflow-y: auto; animation: fade-in .1s ease-out; }
+.pop-title { font-family: 'IM Fell English SC', Georgia, serif; color: var(--brass); font-size: 16px; padding: 2px 6px 4px; border-bottom: 1px solid rgba(209,169,84,.2); }
+.pop-title small { font-family: Inter, sans-serif; font-size: 11px; color: var(--muted); }
+.menu-list { display: grid; gap: 2px; }
+.menu-item { text-align: left; background: transparent; border: 1px solid transparent; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
+.menu-item:hover:not(:disabled) { background: rgba(209,169,84,.14); border-color: rgba(209,169,84,.35); }
+.menu-item:disabled { color: #6c7a88; }
+.menu-item small { color: #6c7a88; }
+.menu-more { background: none; border: none; color: var(--muted); text-align: left; font-size: 12px; padding: 4px 8px; }
+.tools { display: grid; gap: 4px; padding: 2px 4px 4px; }
+.tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 12px; }
+.tool-row > span:first-child { width: 100%; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.tool-row button { padding: 2px 7px; font-size: 12px; }
+.tool-row b { min-width: 16px; text-align: center; }
+.tool-row .mod { margin-right: 6px; gap: 2px; }
+.tool-row .mod sup { color: var(--brass); }
+button.danger { border-color: #a3261c; color: #ffb3a6; }
+.sheet .menu-list { grid-template-columns: 1fr; }
+.sheet .menu-item { border-color: #3a5a78; }
+
+.card.draggable { cursor: grab; }
+.card.draggable:active { cursor: grabbing; }
+.location[data-drop="over"], .home-area[data-drop="over"] { outline: 2px dashed var(--brass); outline-offset: -4px; box-shadow: 0 0 24px var(--brass-glow); }
+
+/* A touch lighter: thinner frames, quieter slot labels. */
+.mat { box-shadow: inset 0 0 0 4px rgba(0,0,0,.15), 0 6px 18px rgba(0,0,0,.4); outline-color: rgba(209,169,84,.14); }
+.slot { border-color: rgba(209,169,84,.22); }
+.slot-label { color: rgba(209,169,84,.5); }
+.location { border-width: 1px; }
+.home-area { border-color: rgba(209,169,84,.12); }
+
+/* ── Locations, laid out like the real table ─────────────────
+   The location card lies in the middle; City cards are dealt ON it,
+   offset and a little askew, so the location peeks out. Characters
+   are pushed in from each player's side and stand on a colored base. */
+.location {
+  --lh: calc(var(--ch) * 1.12); --lw: calc(var(--lh) * 0.714);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; min-height: 0;
+  grid-template-rows: none; border-radius: 16px; overflow: visible;
+  background: radial-gradient(ellipse at 50% 50%, rgba(209,169,84,.07), transparent 70%);
+  border: 1px dashed rgba(209,169,84,.16); box-shadow: none; }
+.location::after { display: none; }
+.location.ctl-me, .location.ctl-opp { box-shadow: none; }
+.location.ctl-me { border: 1px solid rgba(63,180,168,.45); background: radial-gradient(ellipse at 50% 50%, rgba(63,180,168,.12), transparent 70%); }
+.location.ctl-opp { border: 1px solid rgba(208,96,79,.45); background: radial-gradient(ellipse at 50% 50%, rgba(208,96,79,.12), transparent 70%); }
+
+/* Characters: pushed in from each side, on a base in their player's color. */
+.loc-side { width: 100%; min-height: calc(var(--sch) + 16px); display: flex; gap: 6px; justify-content: center; overflow-x: auto; padding: 6px 2px; }
+.loc-side.theirs { align-items: flex-start; }
+.loc-side.mine { align-items: flex-end; }
+.loc-side .card-slot::before { content: ''; position: absolute; left: 6%; right: 6%; height: 5px; border-radius: 3px; z-index: 0; }
+.loc-side.mine .card-slot::before { bottom: -6px; background: var(--me); box-shadow: 0 0 10px var(--me); }
+.loc-side.theirs .card-slot::before { top: -6px; background: var(--opp); box-shadow: 0 0 10px var(--opp); }
+.loc-side .card-slot[data-engaged]::before { left: 2%; right: 2%; }
+
+/* The stack: location card + dealt City cards on top. */
+.loc-stack { position: relative; flex: none;
+  width: calc(var(--lw) * 0.42 + var(--scw) + 26px); height: calc(var(--lh) * 0.38 + var(--sch) + 16px); }
+.loc-card { position: absolute; left: 0; top: 0; width: var(--lw); height: var(--lh); border-radius: 9px; overflow: visible;
+  background: #111; border: 2px solid #3b3326; box-shadow: 0 8px 20px rgba(0,0,0,.65); }
+.loc-card img { width: 100%; height: 100%; object-fit: cover; border-radius: 7px; display: block; }
+.loc-card-text { width: 100%; height: 100%; border-radius: 7px; display: grid; place-items: center; text-align: center; padding: 10px;
+  font-family: 'IM Fell English SC', Georgia, serif; font-size: 18px; color: var(--ink);
+  background: radial-gradient(circle at 50% 35%, #f4e8c9, #d9c391); box-shadow: inset 0 0 0 4px #b89a5c, inset 0 0 0 6px #f4e8c9, inset 0 0 0 7px #8a6f34; }
+.location.ctl-me .loc-card { border-color: var(--me); box-shadow: 0 0 0 1px var(--me), 0 0 18px rgba(63,180,168,.5), 0 8px 20px rgba(0,0,0,.65); }
+.location.ctl-opp .loc-card { border-color: var(--opp); box-shadow: 0 0 0 1px var(--opp), 0 0 18px rgba(208,96,79,.5), 0 8px 20px rgba(0,0,0,.65); }
+.dealt { position: absolute; z-index: calc(3 + var(--i));
+  left: calc(var(--lw) * 0.42 + var(--i) * 14px); top: calc(var(--lh) * 0.38 + var(--i) * 10px);
+  transform: rotate(calc(-5deg + var(--i) * 6deg)); transition: transform .15s; }
+.dealt:hover { transform: rotate(0deg) translateY(-4px); z-index: 10; }
+.dealt .card { box-shadow: -4px 8px 16px rgba(0,0,0,.75); }
+.loc-flag { position: absolute; top: -12px; right: -8px; z-index: 12; font-size: 24px; line-height: 1; filter: drop-shadow(0 2px 3px #000); }
+.loc-flag.ctl-me { color: var(--me); } .loc-flag.ctl-opp { color: var(--opp); }
+/* Renown coins piled on the location card. */
+.loc-coins { position: absolute; left: -10px; top: 14%; z-index: 12; display: flex; flex-direction: column; align-items: center; }
+.loc-coins .coin { width: 26px; height: 26px; margin-top: -14px; font-size: 13px; transform: translateX(calc(var(--i) * 1.5px)); }
+.loc-coins .coin:first-child { margin-top: 0; }
+.loc-coins b { font-size: 12px; color: var(--brass); text-shadow: 0 1px 2px #000; }
+
+.loc-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; text-align: center; }
+.loc-caption .loc-name { font-size: 17px; }
+.loc-renown-adj { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--brass); }
+.loc-renown-adj button { padding: 0 6px; font-size: 11px; line-height: 16px; background: rgba(0,0,0,.35); border-color: rgba(209,169,84,.3); }
+@media (max-width: 1100px) {
+  .location { --lh: calc(var(--ch) * 0.95); }
+  .loc-caption .loc-name { font-size: 14px; }
+}
+
+/* ── Duels ───────────────────────────────────────────────────
+   Threat tokens: small blood-red gems piled on a duelist. */
+.threat-pile { position: absolute; left: -8px; bottom: 8px; z-index: 4; display: flex; flex-direction: column-reverse; align-items: center; pointer-events: none; }
+.threat-token { width: 18px; height: 18px; margin-top: -11px; transform: rotate(45deg) translateX(calc(var(--i) * 0.6px)); border-radius: 4px;
+  background: radial-gradient(circle at 35% 30%, #ff8a7a, #b3241a 55%, #5a0c08); box-shadow: 0 2px 4px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.25);
+  animation: token-in .35s cubic-bezier(.2,1.6,.5,1) both; animation-delay: calc(var(--i) * 40ms); }
+.threat-pile b { order: -1; margin-top: 3px; font-size: 12px; color: #ffd6cf; background: #5a0c08; border: 1px solid #ff8a7a; border-radius: 9px; padding: 0 6px; }
+.threat-pile.big { left: -14px; bottom: 14px; }
+.threat-pile.big .threat-token { width: 26px; height: 26px; margin-top: -16px; }
+.threat-pile.big b { font-size: 15px; padding: 1px 8px; }
+@keyframes token-in { from { transform: rotate(45deg) scale(0) translateY(-20px); opacity: 0; } to { opacity: 1; } }
+
+/* The arena: over the City while a duel is on. */
+.arena { position: relative; z-index: 4; border-radius: 16px; padding: 10px 14px 14px; animation: arena-in .3s ease-out;
+  background: radial-gradient(ellipse at 50% 40%, rgba(120,24,16,.55), rgba(10,14,24,.94) 70%);
+  border: 1px solid #8a2a1e; box-shadow: 0 0 0 1px rgba(209,169,84,.25) inset, 0 16px 50px rgba(0,0,0,.6), 0 0 40px rgba(160,40,30,.25); }
+@keyframes arena-in { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
+.arena-head { display: flex; align-items: baseline; gap: 12px; justify-content: center; border-bottom: 1px solid rgba(209,169,84,.2); padding-bottom: 6px; margin-bottom: 8px; }
+.arena-title { font-family: 'IM Fell English SC', Georgia, serif; font-size: 22px; color: #f4c27a; text-shadow: 0 0 12px rgba(224,83,63,.5); }
+.arena-meta { font-size: 12px; color: var(--muted); text-transform: capitalize; }
+.arena-min { position: absolute; right: 10px; top: 8px; padding: 0 9px; line-height: 20px; background: rgba(0,0,0,.4); }
+.arena-body { display: grid; grid-template-columns: 1fr minmax(170px, 230px) 1fr; gap: 12px; align-items: start; }
+
+.duelist-big { display: grid; justify-items: center; gap: 4px; padding: 8px; border-radius: 12px; transition: background .2s; }
+.duelist-big .role { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.duelist-big.mine .role { color: #9fe3d9; } .duelist-big.theirs .role { color: #f2a596; }
+.duelist-big .portrait { position: relative; --ch: clamp(120px, 20vh, 210px); --cw: calc(var(--ch) * .714); }
+.duelist-big .portrait .card { box-shadow: 0 10px 26px rgba(0,0,0,.7); }
+.duelist-big.active { background: rgba(224,83,63,.12); }
+.duelist-big.active .portrait .card { animation: duel-glow 1.6s ease-in-out infinite; }
+@keyframes duel-glow { 0%,100% { box-shadow: 0 0 0 3px #e0533f, 0 0 16px rgba(224,83,63,.6), 0 10px 26px rgba(0,0,0,.7); }
+  50% { box-shadow: 0 0 0 3px #ff9b85, 0 0 32px rgba(255,120,90,.9), 0 10px 26px rgba(0,0,0,.7); } }
+.duelist-big.destroyed .portrait .card { filter: grayscale(1) brightness(.5); }
+.destroyed-tag { position: absolute; inset: 40% -6px auto; text-align: center; transform: rotate(-12deg); font-family: 'IM Fell English SC', Georgia, serif; font-size: 22px;
+  color: #ffb3a6; background: rgba(90,12,8,.85); border: 1px solid #e0533f; padding: 2px 0; }
+.duelist-name { font-family: 'IM Fell English SC', Georgia, serif; font-size: 18px; color: var(--text); }
+.duelist-stats { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--brass); }
+.duelist-stats .hurt { color: #ff8a75; }
+.pips { display: inline-flex; gap: 3px; }
+.pips i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--brass); }
+.pips i.used { background: var(--brass); }
+.played-line { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.played { position: relative; }
+.played.gambled .card { outline: 2px dashed #f4c27a; outline-offset: 1px; }
+.gamble-tag { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); font-size: 9px; background: #3b2a10; color: #f4c27a; border: 1px solid #8a6f34; border-radius: 6px; padding: 0 5px; white-space: nowrap; }
+
+.arena-center { display: grid; justify-items: center; align-content: start; gap: 6px; padding-top: 18px; text-align: center; }
+.swords { font-size: 44px; color: #f4c27a; text-shadow: 0 0 18px rgba(224,83,63,.7); line-height: 1; }
+.swords.clash { animation: clash .6s ease-in-out infinite alternate; }
+@keyframes clash { from { transform: scale(1) rotate(-6deg); } to { transform: scale(1.15) rotate(6deg); } }
+.exchange { display: grid; justify-items: center; gap: 5px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.35); border: 1px solid rgba(209,169,84,.2); animation: exchange-in .4s ease-out; }
+.exchange.quiet { color: var(--muted); font-style: italic; font-size: 13px; }
+.exchange.pending { border-color: #f4c27a; }
+.exchange small { color: var(--muted); font-size: 11px; }
+@keyframes exchange-in { from { opacity: 0; transform: scale(.85); } }
+.values { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.values .v { border-radius: 10px; padding: 2px 8px; font-weight: 700; font-size: 13px; border: 1px solid; }
+.v.riposte { color: #9fd2ff; border-color: #3d6f9a; background: rgba(61,111,154,.2); }
+.v.parry { color: #b9e6b0; border-color: #4f7d47; background: rgba(79,125,71,.2); }
+.v.thrust { color: #ffb3a6; border-color: #a3261c; background: rgba(163,38,28,.2); }
+.v.lethal { color: #fff; border-color: #fff; background: #5a0c08; }
+.result { font-family: 'IM Fell English SC', Georgia, serif; font-size: 18px; }
+.result.hit { color: #ff8a75; text-shadow: 0 0 10px rgba(224,83,63,.6); }
+.result.safe { color: #b9e6b0; }
+.turn-note { font-size: 12px; color: #f4c27a; animation: fade-in .3s; }
+
+/* Dials (adjust a played card before resolving) */
+.dials { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dial { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 8px; border: 1px solid; }
+.dial.riposte { border-color: #3d6f9a; } .dial.parry { border-color: #4f7d47; } .dial.thrust { border-color: #a3261c; }
+.dial-label { font-size: 12px; text-transform: capitalize; }
+.dial button { padding: 0 8px; line-height: 20px; }
+.dial b { min-width: 16px; text-align: center; font-size: 16px; }
+.lethal-toggle.on { background: #5a0c08; border-color: #ff8a75; color: #fff; }
+.resolve-btn { grid-column: 1 / -1; }
+.show-arena { margin-left: 6px; padding: 0 8px; font-size: 11px; line-height: 18px; font-family: Inter, sans-serif; }
+
+@media (max-width: 1100px) {
+  .arena-body { grid-template-columns: 1fr 1fr; }
+  .arena-center { grid-column: 1 / -1; grid-row: 2; padding-top: 0; }
+  .duelist-big .portrait { --ch: 130px; }
+}
+
+/* Log lines written by the card engine ("⚙ Alice uses Guild Triskelion: …") stand out. */
+.log-lines .auto { color: #f0d79a; border-left: 2px solid var(--brass-dim); padding-left: 6px; margin-left: -8px; }
+
+/* A choice over the table (searching a deck, "draw two, sink the rest", a gamble…). */
+.felt { position: relative; }
+.choice-overlay { position: absolute; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center;
+  background: rgba(6,12,20,.72); backdrop-filter: blur(2px); padding: 16px; }
+.choice-box { background: linear-gradient(var(--sea2), var(--sea)); border: 2px solid var(--brass); border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.6); padding: 16px 20px; max-width: min(1100px, 96%); max-height: 92%; overflow-y: auto;
+  display: grid; gap: 12px; }
+.choice-head { display: flex; align-items: center; gap: 12px; }
+.choice-head h3 { margin: 0; flex: 1; color: var(--brass); font-size: 20px; }
+.choice-hide { white-space: nowrap; }
+.choice-cards { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; padding: 6px; }
+.choice-cards .card:not(.selectable) { filter: brightness(.65); }
+.choice-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.choice-buttons button { min-width: 120px; }
+.choice-pill { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 12;
+  border: 1px solid var(--brass); background: rgba(10,18,30,.95); color: #f0d79a; padding: 6px 16px; border-radius: 20px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+
+/* Spectators: a chip saying you're only watching, and the list of who's watching (players see it too). */
+.watch-chip { margin: 6px 10px 0; padding: 4px 8px; border-radius: 999px; text-align: center; font-size: 12px;
+  background: rgba(120, 160, 220, .18); color: #cfe0ff; border: 1px solid rgba(120, 160, 220, .45); }
+.watchers { margin: 6px 10px 0; font-size: 11px; color: var(--muted, #b9b0a0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Tutorial: the guide panel (Coach.tsx) and what it points at ── */
+.right-col.with-coach { grid-template-rows: auto auto 1fr; }
+.coach { margin: 10px 10px 0; padding: 10px 12px; border-radius: 10px; display: grid; gap: 6px;
+  background: linear-gradient(rgba(239,227,198,.97), rgba(226,210,172,.97)); color: var(--ink);
+  border: 1px solid #f0d18a; box-shadow: 0 0 0 2px rgba(0,0,0,.25), 0 6px 18px rgba(0,0,0,.45); max-height: 46vh; overflow-y: auto; }
+.coach-head { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.coach-badge { font-weight: 700; color: #6b4a14; letter-spacing: .04em; }
+.coach-count { color: #7a6a50; }
+.coach-skip { margin-left: auto; padding: 1px 8px; font-size: 11px; background: transparent; color: #6b5a40; border-color: #b9a37a; }
+.coach-progress { height: 3px; border-radius: 2px; background: rgba(43,33,22,.15); overflow: hidden; }
+.coach-progress span { display: block; height: 100%; background: #b98f3c; transition: width .4s; }
+.coach-title { margin: 2px 0 0; font-family: 'IM Fell English SC', Georgia, serif; font-size: 19px; color: #3b2a12; }
+.coach .rules { margin: 0; font-size: 13px; line-height: 1.45; }
+.coach .rules b { color: #5a2d0c; }
+.coach-next { justify-self: end; }
+.coach-status { font-size: 12px; color: #6b5a40; font-style: italic; }
+.coach-status.todo { color: #7a3d0a; font-style: normal; font-weight: 600; }
+.coach.watching .coach-status::before { content: ''; }
+[data-tutglow]:is(.card-slot, .card) { animation: tut-pulse 1.4s ease-in-out infinite; border-radius: 8px; }
+[data-tutglow]:not(.card-slot):not(.card) { outline: 3px solid #f2c75c; outline-offset: -3px; border-radius: 10px; animation: tut-outline 1.4s ease-in-out infinite; }
+@keyframes tut-pulse { 0%,100% { filter: drop-shadow(0 0 4px rgba(242,199,92,.9)); } 50% { filter: drop-shadow(0 0 14px rgba(242,199,92,1)) brightness(1.08); } }
+@keyframes tut-outline { 0%,100% { outline-color: rgba(242,199,92,.95); box-shadow: 0 0 12px rgba(242,199,92,.5); } 50% { outline-color: rgba(242,199,92,.45); box-shadow: 0 0 26px rgba(242,199,92,.8); } }
+.panel.learn { grid-template-columns: 1fr auto; align-items: center; border-color: var(--brass); background: linear-gradient(rgba(58,42,29,.92), rgba(30,22,15,.92)); }
+.panel.learn p { margin: 4px 0 0; font-size: 13px; }
+.panel.learn button { font-size: 16px; padding: 10px 16px; }
+@media (max-width: 1100px) {
+  .coach { pointer-events: auto; margin: 0 0 4px; max-height: 34vh; border-radius: 12px; }
+  .right-col.with-coach .phase-panel { max-height: 30vh; }
+  .panel.learn { grid-template-columns: 1fr; }
+}
+/* Scripted Techniques / Maneuvers above the dials, one per row. */
+.duel-abilities { grid-column: 1 / -1; display: grid; gap: 6px; }
+.ability-btn { text-align: left; border-color: var(--brass-dim); background: rgba(209,169,84,.12); color: #f0d79a; }
+.ability-btn:hover:not(:disabled) { background: rgba(209,169,84,.25); }
+
+/* ═════════════════════════════════════════════════════════════
+   LAYOUT TWEAK (Dec 2026): bigger cards, less clutter.
+   Everything in this block overrides rules above it, so deleting
+   the block brings back the old layout exactly.
+   ═════════════════════════════════════════════════════════════ */
+:root {
+  /* Bigger cards: ~15.5% of the window height (was 12.5%). */
+  --ch: clamp(96px, 15vh, 200px);
+  /* Characters at locations are now 88% of a full card (was 78%). */
+  --sch: calc(var(--ch) * 0.88);
+  /* Decks and piles are drawn smaller than real cards: they're just counters. */
+  --pile-h: calc(var(--ch) * 0.62); --pile-w: calc(var(--pile-h) * 0.714);
+}
+body { font-size: 15px; }
+
+/* Side columns a bit narrower, so the table gets the width. */
+.table-root { grid-template-columns: 168px 1fr 296px; }
+.hand-dock, .drawer { left: 168px; right: 296px; }
+.drawer { max-width: calc(100vw - 490px); }
+.brand { display: none; }
+
+/* Player plaques: tighter. The manual Renown ± only show when you hover the plaque. */
+.plaque { padding: 8px; }
+.plaque-name { font-size: 18px; }
+.plaque .adj { visibility: hidden; }
+.plaque:hover .adj { visibility: visible; }
+
+/* Mats: no "X's Home" caption (the colored edge says whose it is), less padding. */
+.mat { padding: 6px; gap: 8px; align-items: center; }
+.mat-title { display: none; }
+.home-area { align-self: stretch; padding: 2px 6px; }
+.home-cards { min-height: calc(var(--ch) + 6px); }
+
+/* Deck and pile slots: smaller, with the label as a short tag underneath. */
+.slot { width: var(--pile-w); height: var(--pile-h); }
+.slot-label { top: auto; bottom: -15px; font-size: 9px; letter-spacing: .03em; color: rgba(209,169,84,.55); white-space: nowrap; left: -10px; right: -10px; }
+.slot-count { min-width: 22px; height: 22px; font-size: 12px; bottom: auto; top: -8px; right: -8px; }
+.slot .back-mark { font-size: 20px; }
+.mat > .slot, .city-line > .slot { margin-bottom: 14px; }
+
+/* Locations: the City card sits beside the location card rather than far below it,
+   which saves a lot of height. "uncontrolled" text is gone (the flag and the colored
+   border already say who controls it); manual Renown ± only on hover. */
+.location { gap: 2px; padding: 4px 6px; }
+.location { --lh: calc(var(--ch) * 1.0); }
+.loc-stack { height: calc(var(--sch) + var(--lh) * 0.12 + 8px); width: calc(var(--lw) * 0.5 + var(--scw) + 22px); }
+.dealt { left: calc(var(--lw) * 0.5 + var(--i) * 14px); top: calc(var(--lh) * 0.1 + var(--i) * 8px); }
+.loc-ctl { display: none; }
+.loc-caption .loc-name { font-size: 19px; }
+.loc-renown-adj button { visibility: hidden; }
+.location:hover .loc-renown-adj button { visibility: visible; }
+.loc-side { min-height: calc(var(--sch) + 12px); padding: 4px 2px; }
+
+/* Hand: only the top strip of each card (its name) shows below your Home;
+   hover it to raise the whole hand. The table keeps that strip free, so the hand
+   never covers your cards. The "Hand (n)" tab is gone: the count is on your plaque. */
+.hand-fan { transform: translateY(74%); padding-top: 6px; }
+.hand-label { display: none; }
+.felt { padding-bottom: calc(var(--ch) * 0.26 + 14px); gap: 6px; padding-top: 6px; }
+.loc-side { min-height: calc(var(--sch) + 6px); padding: 2px 2px 4px; }
+.location { padding: 2px 6px; }
+
+/* Text you read: a touch larger. */
+.log-lines { font-size: 13px; }
+.phase-panel .rules { font-size: 14px; }
+.phase-sub { font-size: 17px; }
+.preview { width: 290px; }
+
+@media (max-width: 1100px) {
+  /* Phones and tablets keep their old card size for now: this tweak is for laptops and monitors. */
+  :root { --ch: clamp(78px, 11vh, 120px); --sch: calc(var(--ch) * 0.78); }
+  .table-root { grid-template-columns: 1fr; }
+  .hand-dock, .drawer { left: 0; right: 0; }
+  .hand-fan { transform: none; }
+  .hand-label { display: block; }
+  .plaque .adj, .loc-renown-adj button { visibility: visible; } /* no hover on touch screens */
+}
+/* ═════ end of LAYOUT TWEAK ═════ */

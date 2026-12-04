@@ -99,6 +99,8 @@ export interface CardView {
   attachments?: CardView[];      // equipped cards
   stats?: Partial<Record<StatName, number>>; // current values incl. attachments & modifiers (characters only)
   mods?: Partial<Record<StatName, number>>;  // manual modifiers for this Day
+  auto?: 'full' | 'partial' | 'none';        // is the card's text automated?
+  manual?: string;                           // if partial: what is still resolved by hand
 }
 
 export type StatName = 'resolve' | 'combat' | 'finesse' | 'influence';
@@ -139,6 +141,23 @@ export interface GameView {
   actions: AvailableAction[]; // what you may do right now (High Drama)
   duel: DuelView | null;
   winner: string | null;     // player id, or 'draw'
+  watchers: string[];        // names of the spectators watching right now
+  tutorial: TutorialView | null; // the guide's current step (tutorial games only, for the learner)
+}
+
+// ── The tutorial (a guided first game: src/server/tutorial.ts) ──
+
+export interface TutorialView {
+  step: number;              // 1-based
+  total: number;
+  title: string;
+  text: string;              // may contain <b>/<i>/<br>
+  /** What to make glow: card uuids, location ids ('docks'…), or parts of the screen ('ui:hand', 'ui:panel'…). */
+  glow: string[];
+  /** An explanation step: the guide waits for "Next" (with this label). Otherwise it waits for you to act. */
+  next: string | null;
+  /** Nothing for you to do: the guide is watching your opponent. */
+  watching: boolean;
 }
 
 // ── Prompts: the server asking a player to decide something ──
@@ -163,7 +182,7 @@ export type HDAction =
   | { kind: 'equip'; performer: string; target: string }
   | { kind: 'playBrute'; target: string }
   | { kind: 'playRisk'; target: string }
-  | { kind: 'useAbility'; target: string }
+  | { kind: 'useAbility'; target: string; ability?: number } // ability index for scripted cards
   | { kind: 'pass' };
 
 export interface AvailableAction {
@@ -185,9 +204,25 @@ export interface DuelView {
   pools: Record<string, number>;   // threat per participant
   gambles: Record<string, number>; // gambles used per participant
   played: { uuid: string; riposte: number; parry: number; thrust: number; lethal: boolean } | null;
+  location: string | null;         // where the duel is happening
+  gambled: string[];               // card uuids that came from gambling
+  history: DuelExchange[];         // what happened each round, newest last
 }
 
-export interface LobbyGame { id: string; host: string; players: string[]; started: boolean }
+/** One round of a duel, for the arena to show. */
+export interface DuelExchange {
+  round: number;
+  by: string;              // participant card uuid
+  card: string | null;     // combat card played (null = played nothing)
+  gambled: boolean;
+  riposte: number;         // threat actually moved back to the adversary
+  parry: number;           // threat actually removed
+  thrust: number;          // threat added to the adversary
+  lethal: boolean;
+  wounds: number;          // wounds suffered at the end of the round
+}
+
+export interface LobbyGame { id: string; host: string; players: string[]; started: boolean; watching: number }
 
 // ── What a browser SENDS to the server ───────────────────────
 // Intentions only. The server checks each one before applying it.
@@ -211,4 +246,6 @@ export type GameAction =
   // more manual tools
   | { type: 'locationRenown'; location: LocationId; delta: number }
   | { type: 'statMod'; uuid: string; stat: StatName; delta: number }
-  | { type: 'destroy'; uuid: string };
+  | { type: 'destroy'; uuid: string }
+  // the tutorial's guide: next step, or leave the guide and play on freely
+  | { type: 'tutorial'; cmd: 'next' | 'skip' };

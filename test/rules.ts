@@ -202,6 +202,29 @@ act(g6, A, { kind: 'equip', performer: l6.uuid, target: blade2.uuid });
 respond(g6, A, 'pay', P(g6, A).zones.hand.filter((x) => x !== blade2).slice(0, 2).map((x) => x.uuid));
 check(l6.attachments.length === 1 && l6.attachments[0] === blade2, 'Only one Weapon: the old one is destroyed');
 
+section('Offhand and printed modifiers (Croc de Lion bug)');
+const { num, slotOf } = await import('../src/server/rules/stats.ts');
+check(num('*+1') === 1 && num('+1') === 1 && num('-') === 0 && num('-1') === -1 && num(3) === 3, 'Stats: "*+1" counts as +1, "-" as 0');
+const gO = newGame(); planToHighDrama(gO);
+const lO = leader(gO, A);
+const sword = gO.make('cas-fc-4', A); // a Weapon
+const croc = gO.make('cas-fc-8', A);
+croc.def = { ...croc.def, name: 'Croc de Lion', cost: 0, traits: ['Weapon', 'Melee', 'Dagger', 'Unique'], finesse: '+1', combat: '-',
+  text: 'Offhand <i>(Offhand attachments do not count against the limit of one Armor and one Weapon per character.)</i>' };
+const dagger2 = gO.make('cas-fc-12', A);
+dagger2.def = { ...croc.def, id: 'x2', name: 'Second Offhand', cost: 0 };
+check(slotOf(croc.def) === 'Offhand' && slotOf(sword.def) === 'Weapon', 'Offhand weapons use their own slot');
+P(gO, A).zones.hand = [sword, croc, dagger2, gO.make('cas-fc-1', A), gO.make('cas-fc-2', A)];
+act(gO, A, { kind: 'equip', performer: lO.uuid, target: sword.uuid });
+if (gO.promptFor(A)) respond(gO, A, 'pay', [P(gO, A).zones.hand.find((c) => c !== croc && c !== dagger2 && c !== sword)!.uuid]);
+act(gO, B, { kind: 'pass' });
+act(gO, A, { kind: 'equip', performer: lO.uuid, target: croc.uuid });
+check(lO.attachments.includes(sword) && lO.attachments.includes(croc), 'A Weapon and an Offhand Weapon coexist');
+check(gO.viewFor(A).players[0].zones.home.find((x) => x.uuid === lO.uuid)!.stats!.finesse === 3, 'Croc de Lion\'s +1 Finesse counts (2 → 3): one more gamble');
+act(gO, B, { kind: 'pass' });
+act(gO, A, { kind: 'equip', performer: lO.uuid, target: dagger2.uuid });
+check(lO.attachments.includes(sword) && lO.attachments.includes(dagger2) && !lO.attachments.includes(croc), 'Only one Offhand: the old one is destroyed, the Weapon stays');
+
 section('Crew Cap');
 const g7 = newGame(); planToHighDrama(g7);
 for (let i = 0; i < 3; i++) P(g7, A).zones.home.push(g7.make(`cas-char-${i}`, A)); // Crew now 5

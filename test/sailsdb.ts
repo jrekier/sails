@@ -72,6 +72,7 @@ const { keywordsOf } = await import('../src/server/sailsdb.ts');
 check(keywordsOf('Negotiable <i>(You may parley when paying for this card.)</i><br><br><b>City Action:</b> x').join() === 'Negotiable', 'Keyword Negotiable detected');
 check(keywordsOf('Brute <i>(Brutes do not count against your Crew Cap)</i>').join() === 'Brute', 'Keyword Brute detected');
 check(keywordsOf('While you have a character with Brute at the location').length === 0, 'A keyword mentioned mid-sentence is ignored');
+check(keywordsOf('Offhand <i>(Offhand attachments do not count against the limit…)</i>  <b>Duelist Technique:</b> x').join() === 'Offhand', 'Keyword Offhand detected');
 check(byName('Aja').deck === 'approach' && byName('A Costly Accord').deck === 'faction', 'Each card remembers which deck it belongs to');
 check(!byName('Yevgeni').text.includes('<script>') && byName('Yevgeni').text.includes('&lt;script&gt;') && byName('Yevgeni').text.includes('<b>Reaction:</b>'),
   'Rules text: <b> kept, <script> neutralised');

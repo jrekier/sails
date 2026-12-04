@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { socket } from '../socket.ts';
 import type { LobbyGame } from '../../shared/types.ts';
 
-export function Lobby({ games, decks, source, status }: {
+export function Lobby({ games, decks, source, status, tutorial }: {
   games: LobbyGame[]; decks: { index: number; name: string }[]; source: string; status: string | null;
+  tutorial: boolean; // the server has the cards the tutorial needs
 }) {
   const [name, setName] = useState(localStorage.getItem('name') ?? '');
   const [deckIndex, setDeckIndex] = useState(0);
@@ -17,6 +18,18 @@ export function Lobby({ games, decks, source, status }: {
       <h1>City of Five Sails</h1>
       <p className="subtitle">Online table · fan project</p>
 
+      {tutorial && (
+        <div className="panel learn">
+          <div>
+            <b>New to Five Sails?</b>
+            <p className="muted">Play a guided first Day against the bot. A guide explains each step as you play it, from choosing your approach to your first duel. About 15 minutes.</p>
+          </div>
+          <button className="primary" disabled={!!status} onClick={() => { remember(); socket.emit('lobby:tutorial', { name: name || 'Captain' }); }}>
+            🎓 Learn to play
+          </button>
+        </div>
+      )}
+
       <div className="panel">
         <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Captain…" /></label>
         <label>SailsDB deck link <span className="deck-link">(paste from sailsdb.onrender.com/decks/…)</span>
@@ -29,8 +42,16 @@ export function Lobby({ games, decks, source, status }: {
         </label>
         {status && <p className="muted">{status}</p>}
         <button className="primary" disabled={!name || !!status} onClick={() => { remember(); socket.emit('lobby:create', { name, deck }); }}>
-          New game
+          New game (wait for a friend)
         </button>
+        <div className="solo-buttons">
+          <button disabled={!name || !!status} onClick={() => { remember(); socket.emit('lobby:solo', { name, deck, mode: 'bot' }); }}>
+            🤖 Practice vs bot
+          </button>
+          <button disabled={!name || !!status} onClick={() => { remember(); socket.emit('lobby:solo', { name, deck, mode: 'hotseat' }); }}>
+            ⇄ Play both sides
+          </button>
+        </div>
       </div>
 
       <h2>Open tables</h2>
@@ -40,7 +61,10 @@ export function Lobby({ games, decks, source, status }: {
           <li key={g.id}>
             <span><b>{g.host}</b>'s table · {g.players.join(' vs ') || '—'}</span>
             {g.started ? (
-              <button onClick={() => socket.emit('game:spectate', g.id)}>Watch</button>
+              // Anyone can watch a game in progress: no hands, nothing facedown, no buttons.
+              <button onClick={() => { remember(); socket.emit('game:spectate', { gameId: g.id, name: name || undefined }); }}>
+                👁 Watch{g.watching ? ` (${g.watching} watching)` : ''}
+              </button>
             ) : (
               <button className="primary" disabled={!name || !!status} onClick={() => { remember(); socket.emit('lobby:join', { gameId: g.id, name, deck }); }}>Join</button>
             )}

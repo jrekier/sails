@@ -9,19 +9,26 @@
 //  2. `viewFor(playerId)` builds a filtered copy per viewer, so your
 //     opponent's hand and deck order never leave the server.
 //  3. The RULES live in ./rules/: flow.ts (the five phases),
-//     actions.ts (High Drama actions), duel.ts (duels).
-//     When the rules need a decision, they `ask()` a player: that
-//     creates a PROMPT, which the browser shows as buttons/selections.
-//  4. Manual tools (move any of your cards, wounds, renown…) always
-//     stay available: card abilities are resolved by the players,
-//     like at a real table. Cards beat the rulebook ("Golden Rule").
+//     actions.ts (High Drama actions), duel.ts (duels). They run as ONE
+//     process (engine/proc.ts) that pauses whenever a player must decide:
+//     `resume()` below shows the prompt and continues with the answer.
+//  4. Card abilities with a script (./cards/) are resolved by the engine
+//     (./engine/). Manual tools (move any of your cards, wounds, renown…)
+//     always stay available for everything else, and as a safety net.
 // ─────────────────────────────────────────────────────────────
 import { randomUUID } from 'node:crypto';
+import { generator, idFrom, newSeed, withRandom } from './rng.ts';
 import { ALL_CARDS, CITY_DECK, LOCATION_IMAGES } from './cards.ts';
 import { STATS, stat, isCharacter, isBrute, type CardInstance } from './rules/stats.ts';
 import * as flow from './rules/flow.ts';
 import * as actions from './rules/actions.ts';
 import type { Duel } from './rules/duel.ts';
+import type { Proc, Step, PromptSpec, Answer } from './engine/proc.ts';
+import type { Delayed, Lasting } from './engine/types.ts';
+import { bindCard } from './engine/modifiers.ts';
+import { automationOf, scriptFor } from './engine/registry.ts';
+import './cards/index.ts'; // registers every card script
+import type { Tutorial } from './tutorial.ts';
 import {
   LOCATIONS, PHASES,
   type CardView, type DeckList, type GameAction, type GameView, type LocationId,
@@ -70,8 +77,31 @@ export function shuffle<T>(arr: T[]): void {
   }
 }
 
+/**
+ * One line of a game's journal (see store.ts): someone sat down, or someone did something.
+ * A game is saved as its starting point plus these lines, and restored by replaying them.
+ */
+export type JournalEntry =
+  | { t: 'join'; id: string; name: string; deck: DeckList }
+  | { t: 'act'; player: string; action: GameAction };
+
 export class Game {
-  readonly id = randomUUID().slice(0, 8);
+  readonly id: string;
+  /** The secret seed of this game's randomness (rng.ts). Never sent to a browser. */
+  readonly seed: string;
+  /** This game's random generator: shuffles, random discards and card ids all come from it. */
+  readonly rand: () => number;
+  /** The City Deck as it was when the game was created (so a replay deals the same one). */
+  readonly cityDeckIds: string[];
+  /**
+   * Spectators: player id → name. They see the table as nobody in particular (viewFor(null): no hands,
+   * nothing facedown) and can't act. Not saved: after a restart they simply open the game again.
+   */
+  spectators = new Map<string, string>();
+  /** Who is watching right now (connected spectators), filled in by the server before each broadcast. */
+  watchers: string[] = [];
+  /** Called with every successful join and action, so they can be saved (null while replaying). */
+  recorder: ((e: JournalEntry) => void) | null = null;
   players: PlayerState[] = [];
   phase: Phase = 'setup';
   day = 0;
@@ -81,6 +111,16 @@ export class Game {
   duel: Duel | null = null;
   winner: string | null = null;
   prompts: Prompt[] = [];
+  /** Practice modes: a bot player's id, or the player who controls both seats (hotseat). */
+  botId: string | null = null;
+  hotseatOwner: string | null = null;
+  /**
+   * The tutorial's guide (tutorial.ts), in a tutorial game. While it is active it decides what the
+   * learner may do, explains each step, and scripts the bot. Null in every other game.
+   */
+  tutorial: Tutorial | null = null;
+  /** Decks are dealt in the order given, not shuffled (the tutorial stacks them). */
+  readonly stacked: boolean;
   /** Today's approach choices, per player. */
   today: Record<string, { scheme: CardInstance | null; character: CardInstance | null }> = {};
   locations: Location[] = LOCATIONS.map((l) => ({ ...l, image: LOCATION_IMAGES[l.name], controller: null, renown: 0, cards: [] }));
@@ -88,15 +128,60 @@ export class Game {
   cityDiscard: CardInstance[] = [];
   log: LogEntry[] = [];
 
-  constructor(readonly host: string) {}
+  // ── Engine state ──
+  /** The running game process, and whether it waits for a High Drama action. */
+  main: Proc | null = null;
+  awaitingTurn = false;
+  /** What happened this Day that cards ask about later ("added or moved a Renown there this Day"). */
+  dayLog: { type: 'renownAdded' | 'renownMoved'; location: string; player: string | null }[] = [];
+  /** "During setup" abilities have run (Don Constanzo Scarpa). */
+  setupDone = false;
+  /** Lasting effects ("until the end of the Day"), and abilities used this Day / this duel. */
+  lasting: Lasting[] = [];
+  usedDay = new Set<string>();
+  usedDuel = new Set<string>();
+  /** Risks being played: out of the hand, not yet in the discard pile. */
+  limbo: CardInstance[] = [];
+  /** What a card remembers ("the chosen card", "this Day…"), by card uuid. */
+  memory = new Map<string, Record<string, unknown>>();
+  note(c: CardInstance) { let m = this.memory.get(c.uuid); if (!m) this.memory.set(c.uuid, (m = {})); return m; }
+  /** Delayed effects waiting for an event ("When that character is destroyed…"): see engine/types.ts Delayed. */
+  delayed: Delayed[] = [];
+  /**
+   * Extra High Drama turns granted by cards ("Take two more actions", "they may perform another action").
+   * Each entry is one more action for that player, right after the current one; `performer` restricts
+   * it to one character ("they must be the performer of the action").
+   */
+  extraTurns: { player: string; performer: string | null }[] = [];
+  /** While an extra turn with a required performer is being taken: that character's uuid. */
+  turnPerformer: string | null = null;
 
-  get started() { return this.phase !== 'setup'; }
+  constructor(readonly host: string, opts: { id?: string; seed?: string; cityDeck?: string[]; stacked?: boolean } = {}) {
+    this.id = opts.id ?? randomUUID().slice(0, 8);
+    this.stacked = opts.stacked ?? false;
+    this.seed = opts.seed ?? newSeed();
+    this.rand = generator(this.seed);
+    this.cityDeckIds = opts.cityDeck ?? [...CITY_DECK];
+  }
+
+  /** Run game logic with this game's own randomness in place of Math.random (rng.ts). */
+  private seeded<T>(fn: () => T): T { return withRandom(this.rand, fn); }
+
+  /** Both players are seated and the game process is running (setup abilities may already ask questions). */
+  get started() { return this.phase !== 'setup' || this.main !== null; }
 
   // ── Lobby & setup ──────────────────────────────────────────
 
   addPlayer(id: string, name: string, deck: DeckList): string | null {
     if (this.players.find((p) => p.id === id)) return null; // already seated (reconnect)
     if (this.players.length >= 2) return 'Game is full';
+    this.recorder?.({ t: 'join', id, name, deck });
+    const err = this.seeded(() => this.seat(id, name, deck));
+    this.tutorial?.update(this); // the game may have started: the guide catches up
+    return err;
+  }
+
+  private seat(id: string, name: string, deck: DeckList): string | null {
     const empty = () => ({ factionDeck: [], approachDeck: [], hand: [], discard: [], locker: [], duelingLine: [], home: [] });
     this.players.push({ id, name, deck, renown: 0, connected: true, zones: empty(), panacheToday: 0 });
     this.addLog(`${name} sits down with ${deck.name}.`);
@@ -107,7 +192,10 @@ export class Game {
   make(id: string, owner: string | null): CardInstance {
     const def = ALL_CARDS.get(id);
     if (!def) throw new Error(`Unknown card ${id}`);
-    return { uuid: randomUUID(), def, owner, controller: owner, faceDown: false, engaged: false, wounds: 0, attachments: [], mods: {} };
+    // The id comes from the game's own generator: random-looking (it must not reveal the card), but the same on a replay.
+    const c: CardInstance = { uuid: idFrom(this.rand), def, owner, controller: owner, faceDown: false, engaged: false, wounds: 0, attachments: [], mods: {} };
+    bindCard(c, this);
+    return c;
   }
 
   /** Rulebook "Game Setup". */
@@ -116,19 +204,81 @@ export class Game {
       p.zones.home.push(this.make(p.deck.leader, p.id));                      // Leader en garde at Home
       p.zones.approachDeck = p.deck.approach.map((id) => this.make(id, p.id)); // not shuffled
       p.zones.factionDeck = p.deck.faction.map((id) => this.make(id, p.id));
-      shuffle(p.zones.factionDeck);
+      if (!this.stacked) shuffle(p.zones.factionDeck);
     }
-    this.cityDeck = CITY_DECK.map((id) => this.make(id, null));
-    shuffle(this.cityDeck);
+    this.cityDeck = this.cityDeckIds.map((id) => this.make(id, null));
+    if (!this.stacked) shuffle(this.cityDeck);
     this.addLog('Both captains have arrived. No one holds the First Player Token yet.');
     this.day = 1;
-    flow.startDay(this);
+    this.start(flow.game(this));
+  }
+
+  // ── The game process ───────────────────────────────────────
+
+  /** Start (or restart) the game process. */
+  start(proc: Proc) {
+    this.main?.return(undefined);
+    this.main = proc;
+    this.prompts = [];
+    this.awaitingTurn = false;
+    this.resume(undefined);
+  }
+
+  /** Continue the process with a value (an answer, an action), until it pauses again. */
+  resume(value: unknown) {
+    const proc = this.main;
+    if (!proc) return;
+    let r: IteratorResult<Step, void>;
+    try { r = proc.next(value); } catch (e) { return this.crash(e); }
+    if (this.main !== proc) return;            // restarted meanwhile (Skip phase)
+    if (r.done || this.winner) { this.main = null; return; }
+    this.wait(r.value);
+  }
+
+  private wait(step: Step) {
+    if (step.kind === 'turn') { this.priority = step.player; this.awaitingTurn = true; return; }
+    if (step.kind === 'ask') { this.ask(this.toPrompt(step.prompt, (a) => this.resume(a))); return; }
+    // askAll: every player answers; continue once all have.
+    const answers: (Answer | null)[] = step.prompts.map(() => null);
+    step.prompts.forEach((spec, i) => this.ask(this.toPrompt(spec, (a) => {
+      answers[i] = a;
+      if (answers.every(Boolean)) this.resume(answers);
+    })));
+  }
+
+  private toPrompt(spec: PromptSpec, then: (a: Answer) => void): Omit<Prompt, 'id'> {
+    const { validate, onAnswer, ...view } = spec;
+    return {
+      ...view,
+      handle: (choice, uuids) => {
+        const a = { choice, uuids };
+        const err = validate?.(a) ?? null;
+        if (err) return err;
+        onAnswer?.(uuids, choice);
+        then(a);
+        return null;
+      },
+    };
+  }
+
+  /** A bug in the automation must never end the game: report it and fall back to manual play. */
+  private crash(e: unknown) {
+    console.error(`[game ${this.id}] engine error`, e);
+    this.main = null; this.prompts = []; this.awaitingTurn = false;
+    this.addLog(`⚠ The automation hit an error (${(e as Error)?.message ?? e}). Continue with the manual tools; "Skip phase" restarts the automation at the next phase.`);
   }
 
   // ── Actions from browsers ──────────────────────────────────
 
   /** Returns an error message, or null if the action was applied. */
   handleAction(playerId: string, action: GameAction): string | null {
+    const err = this.seeded(() => this.apply(playerId, action));
+    if (!err) this.recorder?.({ t: 'act', player: playerId, action });
+    if (!err) this.tutorial?.update(this); // has the learner done what this step asked?
+    return err;
+  }
+
+  private apply(playerId: string, action: GameAction): string | null {
     const me = this.player(playerId);
     if (!me) return 'You are not a player in this game';
     if (action.type === 'chat') {
@@ -138,18 +288,34 @@ export class Game {
     }
     if (!this.started) return 'Waiting for an opponent';
 
+    // The tutorial's guide: its own buttons, and while it is active it decides what the learner may do.
+    const guide = this.tutorial?.active && this.tutorial.learner === me.id ? this.tutorial : null;
+    if (action.type === 'tutorial') return guide ? guide.command(this, action.cmd) : 'There is no tutorial running';
+    if (guide && action.type !== 'respond' && action.type !== 'act') return guide.manualRefused;
+
     switch (action.type) {
       // ── Rules engine ──
       case 'respond': {
         const i = this.prompts.findIndex((p) => p.id === action.promptId && p.player === me.id);
         if (i < 0) return 'That question has already been answered';
         const prompt = this.prompts[i];
+        const no = guide?.checkRespond(this, prompt, action.choice, action.uuids ?? []);
+        if (no) return no;
         this.prompts.splice(i, 1);
         const err = prompt.handle(action.choice, action.uuids ?? []);
         if (err) this.prompts.splice(i, 0, prompt); // keep asking
         return err;
       }
-      case 'act': return actions.perform(this, me, action.action);
+      case 'act': {
+        if (!this.awaitingTurn || this.priority !== me.id) return "It's not your turn";
+        const err = actions.validate(this, me, action.action);
+        if (err) return err;
+        const no = guide?.checkAct(this, action.action);
+        if (no) return no;
+        this.awaitingTurn = false;
+        this.resume(action.action);
+        return null;
+      }
 
       // ── Manual tools (always allowed: cards override the rules) ──
       case 'moveCard': return this.manualMove(me, action.uuid, action.to, action.position ?? 'top', action.faceDown);
@@ -232,10 +398,15 @@ export class Game {
       }
       case 'nextPhase': {
         // Escape hatch: skip ahead if the automation ever gets stuck.
-        this.prompts = []; this.duel = null; this.priority = null;
+        this.prompts = []; this.duel = null; this.priority = null; this.limbo = [];
+        this.extraTurns = []; this.turnPerformer = null; this.delayed = this.delayed.filter((d) => !d.until);
         this.addLog(`${me.name} skips to the next phase (manual).`);
         const i = PHASES.indexOf(this.phase);
-        if (i === PHASES.length - 1) flow.endDay(this); else flow.enterPhase(this, PHASES[i + 1]);
+        if (i === PHASES.length - 1) {
+          if (this.day >= 5) { this.start(flow.game(this, 'plunder')); return null; }
+          this.day++; this.usedDay.clear(); this.lasting = [];
+          this.start(flow.game(this, 'dawn'));
+        } else this.start(flow.game(this, PHASES[Math.max(0, i + 1)]));
         return null;
       }
     }
@@ -245,7 +416,7 @@ export class Game {
 
   ask(p: Omit<Prompt, 'id'>): void {
     this.prompts = this.prompts.filter((x) => x.player !== p.player); // one question at a time per player
-    this.prompts.push({ ...p, id: randomUUID().slice(0, 8) });
+    this.prompts.push({ ...p, id: idFrom(this.rand, 8) });
   }
   promptFor(playerId: string) { return this.prompts.find((p) => p.player === playerId) ?? null; }
 
@@ -306,6 +477,8 @@ export class Game {
   discard(c: CardInstance) {
     this.detach(c);
     this.resetCard(c);
+    // "When this card would be put in the discard pile, sink it instead" (Mysta), "…add it to The Grand Bazaar" (Eager Blade).
+    if (scriptFor(c.def)?.whenDiscarded?.(this, c)) return;
     if (c.owner === null) this.cityDiscard.push(c);
     else this.player(c.owner)!.zones.discard.push(c);
   }
@@ -317,7 +490,7 @@ export class Game {
     if (who) who.zones.locker.push(c); else this.cityDiscard.push(c);
   }
 
-  private resetCard(c: CardInstance) {
+  resetCard(c: CardInstance) {
     for (const a of [...c.attachments]) this.discard(a); // attachments follow their host out of play
     c.engaged = false; c.wounds = 0; c.mods = {}; c.faceDown = false;
     if (c.owner === null) c.controller = null;
@@ -339,6 +512,16 @@ export class Game {
     if (this.duel) this.duel.pools[c.uuid] = 0;
     if (isBrute(c)) this.discard(c); else this.toLocker(c);
     if (wasLeader && controller) flow.checkAssassination(this);
+  }
+
+  /** How a viewer who may see this card sees it (used in prompts that reveal cards). */
+  cardView(c: CardInstance): CardView {
+    const v: CardView = { uuid: c.uuid, owner: c.owner, controller: c.controller, faceDown: false, engaged: c.engaged, wounds: c.wounds, def: c.def };
+    if (isCharacter(c)) v.stats = Object.fromEntries(STATS.map((s) => [s, stat(c, s)]));
+    v.auto = automationOf(c.def);
+    const manual = scriptFor(c.def)?.manual;
+    if (manual) v.manual = manual;
+    return v;
   }
 
   // ── Manual moves ───────────────────────────────────────────
@@ -386,6 +569,9 @@ export class Game {
       const v: CardView = { uuid: c.uuid, owner: c.owner, controller: c.controller, faceDown: c.faceDown, engaged: c.engaged, wounds: c.wounds };
       if (!visible) return v;
       v.def = c.def;
+      v.auto = automationOf(c.def);
+      const manual = scriptFor(c.def)?.manual;
+      if (manual) v.manual = manual;
       if (c.attachments.length) v.attachments = c.attachments.map((a) => show(a, true));
       if (isCharacter(c)) v.stats = Object.fromEntries(STATS.map((s) => [s, stat(c, s)]));
       if (Object.keys(c.mods).length) v.mods = c.mods;
@@ -425,11 +611,16 @@ export class Game {
         reveal: prompt.reveal,
       } : null,
       waitingOn: !prompt && others.length ? others.map((p) => p.waiting).join(' · ') : null,
-      actions: me ? actions.available(this, me) : [],
+      // In the tutorial, the learner's menus only offer what the current step asks for.
+      actions: me ? this.tutorial?.filter(this, me.id, actions.available(this, me)) ?? actions.available(this, me) : [],
+      watchers: this.watchers,
+      tutorial: me && this.tutorial?.learner === me.id ? this.tutorial.view(this) : null,
       duel: this.duel ? {
         challenger: this.duel.challenger.uuid, target: this.duel.target.uuid, stat: this.duel.stat, stage: this.duel.stage,
         round: this.duel.round, active: this.duel.active?.uuid ?? null, pools: this.duel.pools, gambles: this.duel.gambles,
         played: this.duel.played,
+        location: this.whereIs(this.duel.target) ?? this.whereIs(this.duel.challenger),
+        gambled: this.duel.gambled, history: this.duel.history.slice(-8),
       } : null,
     };
   }
@@ -459,6 +650,13 @@ export class Game {
   canTouch(me: PlayerState, c: CardInstance) { return c.controller === null || c.controller === me.id; }
   name(c: CardInstance) { return c.faceDown ? 'a facedown card' : c.def.name; }
   addLog(text: string) { this.log.push({ time: Date.now(), kind: 'game', text }); }
+
+  /** A spectator's chat line: in the log, marked as from a spectator. Spectators can't do anything else. */
+  spectatorChat(id: string, text: string) {
+    const name = this.spectators.get(id);
+    const t = text.trim().slice(0, 300);
+    if (name && t) this.log.push({ time: Date.now(), kind: 'chat', text: `👁 ${name}: ${t}` });
+  }
 
   setConnected(id: string, connected: boolean) {
     const p = this.player(id);

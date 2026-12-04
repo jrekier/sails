@@ -8,7 +8,7 @@ import type { GameAction, GameView, LobbyGame } from '../src/shared/types.ts';
 
 const PORT = 3999;
 const server = spawn('npx', ['tsx', 'src/server/index.ts'], {
-  env: { ...process.env, PORT: String(PORT), CARDS_FILE: '/nonexistent/cards.json' }, stdio: 'pipe',
+  env: { ...process.env, SAVE_DIR: (await import('node:fs')).mkdtempSync((await import('node:os')).tmpdir() + '/sails-test-saves-'), PORT: String(PORT), CARDS_FILE: '/nonexistent/cards.json' }, stdio: 'pipe',
 });
 await new Promise<void>((ok) => server.stdout.on('data', (d) => String(d).includes('listening') && ok()));
 
@@ -92,6 +92,31 @@ const alice2 = connect('alice-id');
 await wait(300);
 check(alice2.state?.id === gameId, 'Alice rejoins her game after a refresh');
 
+// Spectators: Carol watches.
+const carol = connect('carol-id');
+await wait();
+check(carol.lobby.find((g) => g.id === gameId)?.started === true, 'Carol sees the game in the lobby, started');
+carol.s.emit('game:spectate', { gameId, name: 'Carol' });
+await wait(300);
+check(carol.state?.id === gameId && carol.state.you === null, 'Carol watches the game, as nobody in particular');
+check(carol.state.players.every((p) => p.zones.hand.every((c) => !c.def)), 'She sees no one\'s hand');
+check(carol.state.actions.length === 0 && carol.state.prompt === null, 'She gets no actions and no questions');
+check(alice2.state.watchers.includes('Carol') && carol.lobby.find((g) => g.id === gameId)?.watching === 1, 'The players see that Carol is watching, and so does the lobby');
+carol.s.emit('game:action', gameId, { type: 'act', action: { kind: 'pass' } });
+await wait();
+check(carol.errors.length === 1 && bob.state.priority === 'bob-id', 'She cannot act');
+carol.s.emit('game:chat', gameId, 'Nice move!');
+await wait();
+check(alice2.state.log.some((l) => l.kind === 'chat' && l.text === '👁 Carol: Nice move!'), 'She can chat, marked as a spectator');
+carol.s.disconnect();
+await wait();
+const carol2 = connect('carol-id');
+await wait(300);
+check(carol2.state?.id === gameId && carol2.state.you === null, 'After a refresh she is back, still watching');
+carol2.s.emit('game:leave');
+await wait();
+check(alice2.state.watchers.length === 0, 'When she leaves, nobody is watching');
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll network checks passed');
-alice2.s.disconnect(); bob.s.disconnect(); server.kill();
+alice2.s.disconnect(); bob.s.disconnect(); carol2.s.disconnect(); server.kill();
 process.exit(failures ? 1 : 0);

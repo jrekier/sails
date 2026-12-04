@@ -1,0 +1,4353 @@
+{
+"target": {
+"target a character": [
+"\"Madre\" Dolores",
+"Cesca del Rosso",
+"Come Hither"
+],
+"target character": [
+"\"Madre\" Dolores",
+"Alcee",
+"Buratino",
+"Dante",
+"Don Constanzo Scarpa",
+"For the Family",
+"Matchlock Musket",
+"Overzealous",
+"Panacea",
+"Pull",
+"The Great Game",
+"Until Morale Improves",
+"Vantage Point",
+"Voice of the Gods"
+],
+"target adjacent city card": [
+"\"Prima\" Rosa"
+],
+"target an opposing non- leader": [
+"A Costly Accord",
+"Yield"
+],
+"target attachment": [
+"A Fine Addition...",
+"Armed and Marshaled",
+"Croc de Lion",
+"Kalla and Adelheide",
+"Let's Haggle"
+],
+"target opposing character": [
+"Adelheide Schmidt",
+"Aja",
+"Arrogant",
+"Battle of Wits",
+"Cavalier Hat",
+"Celerity",
+"Censure",
+"Daniella Dietrich",
+"Danilo Danini",
+"Don Constanzo Scarpa",
+"Fate's Kiss",
+"Giacinto",
+"Guild Triskelion",
+"Iron and Velvet",
+"Last Word",
+"Legendary Reputation",
+"Millstone Rhud",
+"Move Along",
+"No More Words!",
+"No Steel, No Surrender",
+"Raven",
+"Sabotage",
+"Sibella Scarpa",
+"Stand Your Ground",
+"Sworn Swords",
+"Veronica's Guile",
+"Wayland Greywall",
+"When Least Expected ",
+"\u00c9p\u00e9e Sanglante"
+],
+"target opposing character both engage": [
+"Amour"
+],
+"target opposing non- sorcerer intervenes or refuses a challenge": [
+"Andriana Dondolo"
+],
+"target enemy non- leader": [
+"Andriana Dondolo"
+],
+"target mercenary": [
+"Answering the Call",
+"Hans Offenheim",
+"The Song of Eisen"
+],
+"target an opposing character": [
+"Armed and Marshaled",
+"Astute",
+"Commanding",
+"Courageous",
+"Depose",
+"Giacinto",
+"Julius Caligari",
+"Point of Order",
+"Polished Flintlock",
+"Sanjay",
+"Tea and Cakes",
+"Torvo Espada",
+"Wilhelm D\u00fcnst"
+],
+"target available city card": [
+"Arson"
+],
+"target a wounded non-leader character": [
+"Bleed Out"
+],
+"target your performer": [
+"Blood Like Winter"
+],
+"target thug": [
+"Bravos"
+],
+"target an en garde non- leader character": [
+"Burn like Mice"
+],
+"target an opposing non-leader": [
+"Cesca del Rosso"
+],
+"target a player": [
+"Chance Meeting"
+],
+"target player may muster a character": [
+"Chance Meeting"
+],
+"target available mercenary": [
+"Cirilo Naucriparos",
+"Silver Tongue"
+],
+"target opposing sorcerer or monster": [
+"Cornered"
+],
+"target risk": [
+"Corpse Speak",
+"Penya"
+],
+"target player": [
+"Crabs in a Bucket"
+],
+"target engaged attachment": [
+"Croc de Lion"
+],
+"target your character": [
+"Cross of the Martyrs"
+],
+"target your performer instead": [
+"Cross of the Martyrs"
+],
+"target enemy character issues a {com} challenge": [
+"Defending Honor"
+],
+"target the adversary's weapon": [
+"Disarm"
+],
+"target an engaged participant": [
+"Edeline Trinken"
+],
+"target player's deck": [
+"Elisabetta Bonora"
+],
+"target opposing non- leader": [
+"Fate's Silence",
+"Sir Jack Harding",
+"Unsanctioned Duel"
+],
+"target equipped character heals a wound": [
+"Fight Through the Pain"
+],
+"target are chosen": [
+"Fraternit\u00e9"
+],
+"target an opposing engaged character": [
+"Gallant Deeds",
+"Makepeace Botwighte"
+],
+"target character cannot intervene": [
+"Henri Michelet"
+],
+"target a card": [
+"Hexenjagd"
+],
+"target opposing non- leader controlled by": [
+"Honorable"
+],
+"target opposing mercenary or thug": [
+"Justice Served Cold"
+],
+"target opposing engaged character": [
+"Kaj Kousei"
+],
+"target an adjacent enemy character": [
+"Kaptain Kristian",
+"Rat\u00f3n",
+"Razrushitel"
+],
+"target character you control": [
+"L\u00e9ontine Giroux",
+"Matushka's Efficiency",
+"Plans within Plans",
+"Port\u00e9 Travel"
+],
+"target non-unique attachment": [
+"Liberating Goods",
+"Shoddy Craftsmanship"
+],
+"target character is mustered": [
+"Manipulative"
+],
+"target a mercenary opposing your performer": [
+"Marooned"
+],
+"target self each day": [
+"Maryam Benu Pleroma"
+],
+"target non- unique attachment": [
+"Maxime de Lafayette"
+],
+"target self": [
+"Mourad",
+"Torsten Vakt",
+"Vittoria Anselmo"
+],
+"target city location": [
+"Pack Tactics"
+],
+"target mercenary opposing your performer": [
+"Paid Off"
+],
+"target by an opponent": [
+"Premonition"
+],
+"target an opposing non- leader character": [
+"Press the Advantage",
+"Rosine Friese"
+],
+"target opposing character adds": [
+"Pull the Strand"
+],
+"target attachment on them": [
+"Rat\u00f3n",
+"Sunder"
+],
+"target opponent chooses one of their characters opposing your performer": [
+"Rattle the Rigging"
+],
+"target opposing non-pirate": [
+"Rumours of the Crimson Roger"
+],
+"target home unless opponent discards n": [
+"Rumours of the Crimson Roger"
+],
+"target an enemy character": [
+"Seek Each Devil",
+"Valeri Mikhailov"
+],
+"target opposing character instead": [
+"Shield Rite"
+],
+"target the": [
+"Silver Spine"
+],
+"target an opposing": [
+"Solvente Universal"
+],
+"target a location": [
+"Status Matters"
+],
+"target enemy": [
+"Taunt"
+],
+"target opponent adds a renown": [
+"Tea and Cakes"
+],
+"target an available attachment": [
+"Temnota"
+],
+"target non-leader character you control heals a wound for each card discarded this way": [
+"Tending the Wounded"
+],
+"target a character opposing your performer": [
+"The Pressure is On"
+],
+"target an uncontrolled city location": [
+"Through Thick and Thin"
+],
+"target an engaged character": [
+"Tijani"
+],
+"target character heals a wound": [
+"Triage"
+],
+"target two of your characters": [
+"Twist of the Arcana"
+],
+"target opponent applies -n": [
+"Vantage Point"
+],
+"target sorcery": [
+"Ved'ma"
+],
+"target your thug": [
+"Vittoria Anselmo"
+],
+"target this way": [
+"Vittoria Anselmo"
+],
+"target of enemy challenges": [
+"Vladislav Novikoff"
+],
+"target opposing en garde character may engage": [
+"Wrath of the Don"
+]
+},
+"choice": {
+"instead by discarding a card": [
+"\"Madre\" Dolores"
+],
+"may engage": [
+"A Costly Accord",
+"Matchlock Musket",
+"Point of Order",
+"Polished Flintlock",
+"Wrath of the Don",
+"Yield"
+],
+"if they do not, claim this location": [
+"A Costly Accord"
+],
+"choose an opponent to add a renown to any location": [
+"A Shared Interest"
+],
+"choose and gain: +n {parry} or +n {thrust}": [
+"Adaptable"
+],
+"may en garde": [
+"Aim\u00e9e Barrere"
+],
+"may intervene or refuse the challenge": [
+"Aja"
+],
+"instead": [
+"Altruistic",
+"Answering the Call",
+"Cross of the Martyrs",
+"Explosive Ultimatum",
+"Fate's Burden",
+"For the Family",
+"Lucas Martinez - Damned",
+"Main Gauche",
+"Mireli's Revision",
+"Mysta",
+"Object of Wonder",
+"Objection!",
+"Paid Off",
+"Pompon",
+"Press the Advantage",
+"Pull the Strand",
+"Razrushitel",
+"Shield Rite",
+"Status Matters",
+"Torvo Espada",
+"Ussuran Intrigue",
+"Valeri Mikhailov",
+"Vittoria Anselmo",
+"Worldly"
+],
+"choice of {com}, {fin}, or {inf}": [
+"Ambitious",
+"Honorable"
+],
+"may discard a card instead of engaging her": [
+"Angeline Demone"
+],
+"may only equip to your duelist , spy , or assassin": [
+"Assassin's Garb"
+],
+"may sink one or both and return the others in the same order": [
+"Benci Bommarito"
+],
+"may wound them": [
+"Blood Mark"
+],
+"may perform another action": [
+"Bloody Entrance",
+"Cats in Every Corner"
+],
+"may use a maneuver on it, paying all costs": [
+"Broken-time"
+],
+"in an order of your choice": [
+"Burn like Mice"
+],
+"may issue a challenge or intervene in one even while engaged": [
+"Carmella Vanessa Salvaggi"
+],
+"may add one to this location, then sink the rest": [
+"Cats in Every Corner"
+],
+"may only equip to your duelist": [
+"Cavalier Hat",
+"Main Gauche",
+"Mastercrafted Rapier",
+"Torres Cloak"
+],
+"may sink it": [
+"Cesca del Rosso"
+],
+"choose new targets": [
+"Cesca del Rosso"
+],
+"in order of initiative, each player that controls fewer characters than the targ": [
+"Chance Meeting"
+],
+"may only equip to your academic": [
+"Ciphered Tome"
+],
+"instead of their printed value": [
+"Cirilo Naucriparos"
+],
+"may suffer a wound": [
+"Concealed Flintlock"
+],
+"if they do not, +n{parry}": [
+"Concealed Flintlock"
+],
+"may add another renown to any location": [
+"Contempt and Hatred"
+],
+"may only equip to your sorcerer": [
+"Corpse Speak"
+],
+"choose a card in it": [
+"Crystal Eye"
+],
+"may be considered sorcerers": [
+"Daniella Dietrich"
+],
+"choice": [
+"Defending Honor"
+],
+"may reveal cards from the bottom of the deck instead of the top": [
+"Devil Jonah's Bones"
+],
+"instead of the bottom": [
+"Devil Jonah's Bones"
+],
+"may destroy it": [
+"Disarm"
+],
+"if they do not, wound them": [
+"Disarm",
+"Lorenzo de Zepeda",
+"Matchlock Musket",
+"Yield"
+],
+"may move to a different city location": [
+"Ekaterina Ilyanava"
+],
+"may engage an artifact equipped to self for +n{parry} instead": [
+"Ekaterina Ilyanava"
+],
+"choose and discard one revealed attachment": [
+"El Gato's Mask"
+],
+"may only equip to your diplomat": [
+"Pompon",
+"\u00c9ventail"
+],
+"may chose to lose control of it": [
+"Explosive Ultimatum"
+],
+"if they do not, wound all opposing characters there": [
+"Explosive Ultimatum"
+],
+"choose a risk from your discard pile and place it face-down under target opposin": [
+"Fate's Kiss"
+],
+"may engage a weapon or armor equipped to them": [
+"Forged for Battle"
+],
+"unless their controller reveals their hand and discards a card": [
+"Giacinto"
+],
+"choose one: either move your character at any location to your performer's locat": [
+"Hour of Blood"
+],
+"may add a threat to self": [
+"Iago Carlos de Soldano"
+],
+"instead of replacing them": [
+"Insightful"
+],
+"may +n {riposte} instead": [
+"Jean Urbain"
+],
+"may equip a revealed artifact to your character at this location": [
+"Kaj Kousei"
+],
+"choose one: either search your deck for an attachment, reveal it, and add it to": [
+"Kalla and Adelheide"
+],
+"may recruit it and can parley even while engaged": [
+"Kaspar Dietrich"
+],
+"may heal a wound": [
+"La Voix des Sans Voix",
+"Trial of Faith"
+],
+"if they do not, draw a card": [
+"La Voix des Sans Voix",
+"Torvo Espada"
+],
+"may only equip to your character with n{fin} or more": [
+"Leather Spaulders"
+],
+"may equip to any non-leader character at a city location": [
+"Legion's Caress"
+],
+"choose one of the outermost locations": [
+"Leshiye of the Wood",
+"Path to Poluchatel"
+],
+"choose one of their characters here": [
+"Let Bygones Be Bygones"
+],
+"may play it as their combat card by discarding a card": [
+"Lorenzo de Zepeda"
+],
+"unless their controller returns that character to their approach deck and muster": [
+"Manipulative"
+],
+"may discard any number of cards": [
+"Marooned"
+],
+"may engage your performer": [
+"Matushka's Efficiency",
+"Matushka's Sight",
+"Razrushitel"
+],
+"may only equip to your strega": [
+"Matushka's Shears"
+],
+"may discard any number of them up to your performer's {inf}": [
+"Matushka's Sight"
+],
+"may engage your performer, if you do, ignore all costs": [
+"Matushka's Song"
+],
+"may move to any location instead": [
+"Maya de La Rioja"
+],
+"choose one: +n {parry}, or wound the adversary and during their next, round thei": [
+"Mireli's Revision"
+],
+"choose a flourish in your discard pile and place it on top of your deck": [
+"Miyato and Ota"
+],
+"may equip a revealed attachment to a character you control at this location, pay": [
+"Monet Dant\u00e8s"
+],
+"choose a location with one or less renown": [
+"Motion to Delay"
+],
+"may intervene even while engaged": [
+"Mourad",
+"Sigurd Ulfsen"
+],
+"may move home engaged": [
+"Move Along"
+],
+"may take a wound else lose control of location": [
+"Nothing Personal"
+],
+"may move an adjacent renown to this location": [
+"Odette Dubois d'Arrent"
+],
+"may intervene without engaging": [
+"Odette Dubois d'Arrent"
+],
+"may move any number of your performing adjacent thugs to it": [
+"Pack Tactics"
+],
+"may move a renown from any location to {forums}": [
+"Parley Gone Wrong"
+],
+"may choose one of your characters here": [
+"Penya Shows the Way"
+],
+"if they do not, they must move to an adjacent city location": [
+"Point of Order"
+],
+"if they do not, wound them and engage this card": [
+"Polished Flintlock"
+],
+"choose their combat card": [
+"Proper Drama"
+],
+"instead if you control an academic": [
+"Proper Study"
+],
+"may intervene by engaging her equipped weapon instead of herself": [
+"Rena Klingenhalter"
+],
+"may do this even while engaged": [
+"Rena Klingenhalter"
+],
+"choose n differently named cards in your discard": [
+"Research"
+],
+"choose one": [
+"Roll the Bones"
+],
+"instead, sink all gambled cards": [
+"Roll the Bones"
+],
+"may destroy your thug at this location": [
+"Rough 'em Up"
+],
+"instead if you control a strega at this location": [
+"Sarafina"
+],
+"may choose not to move ise home": [
+"Schwester Ise"
+],
+"may issue challenges to characters opposing your red hands at locations adjacent": [
+"Servo Scarpa"
+],
+"may only equip to an opposing character that has less {fin} than your performer": [
+"Shackles "
+],
+"may parley without engaging": [
+"Silver Tongue"
+],
+"may activate this ability once per day": [
+"Siren's Scream"
+],
+"instead if the equipped character is a strega": [
+"Sorte Deck"
+],
+"may only equip to your character with n{com} or more": [
+"Sturdy Shield"
+],
+"may intervene": [
+"Sworn Swords"
+],
+"may be available or equipped": [
+"Syrneth Compass"
+],
+"may discard a card to draw a card": [
+"Syrneth Puzzle Box"
+],
+"may only equip to your non- diplomat and they gain musketeer": [
+"Tabard of the Fallen Musketeer"
+],
+"instead of the discard pile": [
+"Terrell Brandt"
+],
+"may add a renown to any location": [
+"The Boar's Guile"
+],
+"choose an enemy character": [
+"The Boar's Guile"
+],
+"may only equip to your red hand": [
+"The Red Scepter"
+],
+"may discard an available city card from that location": [
+"Through Thick and Thin"
+],
+"instead, paying all costs": [
+"Tomas E Spielen"
+],
+"may issue a {com} challenge to self": [
+"Torvo Espada"
+],
+"may only equip to your character that has a weapon": [
+"Unsavory Salve"
+],
+"may be considered a mercenary": [
+"Uwe Zimmerman"
+],
+"may put a thug from your hand into play at this location ignoring all costs": [
+"Vittoria Anselmo"
+],
+"may move self home": [
+"Vittoria Anselmo"
+],
+"may only issue {com} challenges to villains , sorcerers , and monsters": [
+"Wilhelm D\u00fcnst"
+],
+"may add a renown to a different location": [
+"Winter's Winds"
+],
+"choose a controlled city location with no renown or no characters": [
+"Worldly"
+],
+"if they do not, en garde your performer": [
+"Wrath of the Don"
+],
+"may look at the top three cards of the city deck": [
+"Yevgeni"
+]
+},
+"rule-bending": {
+"instead by discarding a card": [
+"\"Madre\" Dolores"
+],
+"copy the effects of a technique on your other musketee": [
+"Aim\u00e9e Barrere"
+],
+"instead": [
+"Altruistic",
+"Answering the Call",
+"Cross of the Martyrs",
+"Ekaterina Ilyanava",
+"Explosive Ultimatum",
+"Fate's Burden",
+"For the Family",
+"Jean Urbain",
+"Lucas Martinez - Damned",
+"Main Gauche",
+"Maya de La Rioja",
+"Mireli's Revision",
+"Mysta",
+"Object of Wonder",
+"Objection!",
+"Paid Off",
+"Pompon",
+"Press the Advantage",
+"Pull the Strand",
+"Razrushitel",
+"Shield Rite",
+"Status Matters",
+"Torvo Espada",
+"Ussuran Intrigue",
+"Valeri Mikhailov",
+"Vittoria Anselmo",
+"Worldly"
+],
+"cannot intervene": [
+"Ambush",
+"Henri Michelet",
+"Penya",
+"Raven",
+"Teeth of the Drachen",
+"Torvo Espada",
+"Valeri Mikhailov"
+],
+"instead of engaging her": [
+"Angeline Demone"
+],
+"cannot be copied": [
+"Boon",
+"Fate's Burden",
+"Fate's Silence"
+],
+"cannot be used": [
+"Borets"
+],
+"cannot be spent": [
+"Bravos"
+],
+"ignoring all costs": [
+"Bravos",
+"Improvised Weapon",
+"Smuggled Item",
+"Vittoria Anselmo"
+],
+"even while engaged": [
+"Carmella Vanessa Salvaggi",
+"Kaspar Dietrich",
+"Mourad",
+"Rena Klingenhalter",
+"Sigurd Ulfsen"
+],
+"cannot be cancelled": [
+"Celerity",
+"Unsanctioned Duel"
+],
+"copy of it, paying all costs": [
+"Cesca del Rosso"
+],
+"instead of their printed value": [
+"Cirilo Naucriparos"
+],
+"even if tied": [
+"Contempt and Hatred",
+"Kaspar's Occupation",
+"R\u00e9putation M\u00e9rit\u00e9e",
+"Soline el Gato",
+"Tabard of the Fallen Musketeer",
+"Ussuran Intrigue"
+],
+"as if it was from your hand": [
+"Corpse Speak"
+],
+"cannot equip to sorcerers": [
+"Cross of the Martyrs"
+],
+"copy the effects of a technique on your participant or": [
+"Dame of Swords"
+],
+"instead of the top": [
+"Devil Jonah's Bones"
+],
+"instead of the bottom": [
+"Devil Jonah's Bones"
+],
+"cannot be issued {com} challenges": [
+"Diplomatic Envoy"
+],
+"cannot be refused": [
+"\u00c9p\u00e9e Sanglante"
+],
+"cannot use any of their abilities)": [
+"Fate's Silence"
+],
+"counts as two when discarded to pay costs": [
+"Grand Merchant Anghos"
+],
+"cannot be swapped, and cannot move for the remainder of": [
+"Harpoon"
+],
+"cannot be moved by an opponent's abilities": [
+"Henri Michelet"
+],
+"copy the effects of a technique on the adversary or on": [
+"I Know that Trick!"
+],
+"cannot lose control of it for as long as your performer": [
+"Indomitable Will"
+],
+"instead of replacing them": [
+"Insightful"
+],
+"cannot refuse": [
+"Jesse Nkansa",
+"M\u014dri Daichi"
+],
+"cannot wound or move wounds to self": [
+"Kaspar Dietrich"
+],
+"any number of them and replace the rest in any order": [
+"Kaspar's Occupation"
+],
+"cannot be moved": [
+"Kaspar's Panzerhand"
+],
+"copy the effects": [
+"Katain DeWinter",
+"Miyato and Ota"
+],
+"cannot refuse challenges": [
+"Knives Out"
+],
+"ignore that wound": [
+"Leather Spaulders",
+"Quick Reflexes"
+],
+"cannot be added or moved to or from the location": [
+"Leshiye of the Wood"
+],
+"cannot be controlled": [
+"Leshiye of the Wood",
+"Motion to Delay"
+],
+"cannot move the equipped character home": [
+"Lodestone"
+],
+"as if you are not the first player": [
+"Lorenzo de Zepeda"
+],
+"cannot be in an approach deck and can only be mustered f": [
+"Lucas Martinez - Damned"
+],
+"any number of cards": [
+"Marooned",
+"Tending the Wounded"
+],
+"cannot use maneuvers": [
+"Maryam Benu Pleroma"
+],
+"cannot engage if they are already engaged": [
+"Matchlock Musket"
+],
+"ignore all costs": [
+"Matushka's Efficiency",
+"Matushka's Song"
+],
+"any number of them up to your performer's {inf}": [
+"Matushka's Sight"
+],
+"does not count against their total played gambles": [
+"Mireli's Revision"
+],
+"cannot refuse challenges issued by characters with great": [
+"M\u014dri Daichi"
+],
+"cannot target self": [
+"Mourad"
+],
+"cannot gamble during their next round": [
+"Mysta",
+"Proper Drama"
+],
+"regardless of who equipped it": [
+"Object of Wonder"
+],
+"any number of your performing adjacent thugs to it": [
+"Pack Tactics"
+],
+"cannot activate techniques during their next round": [
+"Panzerhand"
+],
+"cannot be issued challenges": [
+"Patricia Moustakas"
+],
+"ignore restricted hostilities until your next round": [
+"Precision"
+],
+"instead if you control an academic": [
+"Proper Study"
+],
+"cannot perform maneuvers": [
+"Raven"
+],
+"instead of herself": [
+"Rena Klingenhalter"
+],
+"instead, sink all gambled cards": [
+"Roll the Bones"
+],
+"instead if you control a strega at this location": [
+"Sarafina"
+],
+"any number of them": [
+"Sarafina"
+],
+"cannot move": [
+"Shackles "
+],
+"cannot be challenged": [
+"Solomonia Saboruvya"
+],
+"instead if the equipped character is a strega": [
+"Sorte Deck"
+],
+"cannot be destroyed or moved from the equipped character": [
+"Syrneth Hand"
+],
+"cannot issue {com} challenges": [
+"T\u00e9rence Rois"
+],
+"set his {com} as equal to his {inf}": [
+"T\u00e9rence Rois"
+],
+"instead of the discard pile": [
+"Terrell Brandt"
+],
+"instead, paying all costs": [
+"Tomas E Spielen"
+],
+"as if it was in your hand": [
+"Ved'ma"
+],
+"cannot be increased and he cannot issue challenges": [
+"Vladislav Novikoff"
+],
+"cannot equip offhand attachments": [
+"Wayland Greywall"
+],
+"as if they were a sorcerer": [
+"Wilhelm D\u00fcnst"
+],
+"copy the effects of a technique on that attachment": [
+"Yepikhodov Yepikvidich"
+]
+},
+"cost-or-condition": {
+"target a character at this location, or two characters instead by discarding a card": [
+"\"Madre\" Dolores"
+],
+"if an\u00edbal's location has no renown": [
+"\"Padre\" Anibal"
+],
+"target an opposing non- leader that is en garde": [
+"A Costly Accord"
+],
+"final strike": [
+"A Heroic End",
+"Overzealous"
+],
+"spend a renown": [
+"A New Strategy",
+"Curry Favor",
+"Strength of Ten"
+],
+"if you are the first player": [
+"Adaptable"
+],
+"if you are not the first player": [
+"Adaptable"
+],
+"discard an attachment": [
+"Adelheide Schmidt"
+],
+"engage aja": [
+"Aja"
+],
+"if the adversary is wounded": [
+"Aja"
+],
+"destroy self": [
+"Alcee",
+"Angelo",
+"Buratino",
+"Dante"
+],
+"wound your performer": [
+"Ambitious",
+"Arson",
+"Bloody Entrance",
+"Curious",
+"Deal with the Devil",
+"Hour of Blood",
+"Port\u00e9 Travel",
+"Until Morale Improves",
+"Wrath of the Don"
+],
+"discard a sorcery and engage self": [
+"Andriana Dondolo"
+],
+"if self has equal or greater {com} and {inf} than the adversary": [
+"Angeline Demone"
+],
+"discard a card": [
+"Angeline D\u00e8mone",
+"Guill\u00e9n de Murrieta",
+"Matchlock Musket",
+"Maxime de Lafayette",
+"Uppman's Jacket"
+],
+"engage your performer's attachment and target an opposing character with equal or fewer attachments": [
+"Armed and Marshaled"
+],
+"if your participant has more {inf} than the adversary": [
+"Arrogant"
+],
+"engage self": [
+"Astrid de Martinez",
+"Cirilo Naucriparos",
+"Danilo Danini",
+"Giacinto",
+"Kaspar Dietrich",
+"Penya",
+"Raven",
+"Soline el Gato",
+"Ved'ma",
+"Wayland Greywall"
+],
+"target an opposing character": [
+"Astute",
+"Commanding",
+"Courageous",
+"Depose",
+"Giacinto",
+"Polished Flintlock",
+"Sanjay"
+],
+"-n{thrust}": [
+"Bernoulli's Approach",
+"Follow the Thread",
+"\u00cd\u00f1igo Rocoso"
+],
+"-n{parry}": [
+"Bernoulli's Approach"
+],
+"target a wounded non-leader character in a city location": [
+"Bleed Out"
+],
+"engage your performer": [
+"Boon",
+"Celerity",
+"Censure",
+"Contempt and Hatred",
+"Cornered",
+"La Voix des Sans Voix",
+"Point of Opportunity",
+"R\u00e9putation M\u00e9rit\u00e9e",
+"Siren's Scream",
+"Sworn Swords",
+"Unsanctioned Duel",
+"Voice of the Gods"
+],
+"target an en garde non- leader character at a player's home": [
+"Burn like Mice"
+],
+"engage this card": [
+"Captain's Coat",
+"Ciphered Tome",
+"Dark Gift",
+"Harpoon",
+"J\u00e4gerarmbrust",
+"Penya",
+"Polished Flintlock",
+"Pompon",
+"Sabre",
+"Sturdy Shield",
+"Syrneth Compass",
+"Syrneth Puzzle Box"
+],
+"discard an available city card at this location": [
+"Cats in Every Corner"
+],
+"engage the equipped performer": [
+"Cavalier Hat",
+"Corpse Speak",
+"Guild Triskelion",
+"Tabard of the Fallen Musketeer"
+],
+"target an opposing non-leader": [
+"Cesca del Rosso"
+],
+"target a player": [
+"Chance Meeting"
+],
+"target a character": [
+"Come Hither"
+],
+"if you have fewer renown than target player, engage your performer": [
+"Crabs in a Bucket"
+],
+"wound your participant": [
+"Curious",
+"Divine Discipline"
+],
+"wound self": [
+"Daniella Dietrich",
+"L\u00e9ontine Giroux",
+"Ravenna Destine",
+"Sibella Scarpa",
+"Turais Dall"
+],
+"destroy another character you control at your performer's location": [
+"Denounced, Disgraced"
+],
+"if you control more diplomats at your performer's location than the amount of renown there": [
+"Diplomatic Immunity"
+],
+"target the adversary's weapon": [
+"Disarm"
+],
+"destroy this card": [
+"Duckfoot Pistol",
+"Improvised Weapon",
+"Smuggled Item",
+"Throwing Knife"
+],
+"pressure this location with {fin}": [
+"Early Morning Arrangements"
+],
+"move a renown from this location to another one": [
+"Ekaterina Ilyanava"
+],
+"if your participant has greater {fin} than the adversary": [
+"El Gato's Mask"
+],
+"if self's combat card is a sorcery": [
+"Elena Agnelli"
+],
+"if an opponent controls this location": [
+"Explosive Ultimatum"
+],
+"choose a risk from your discard pile and place it face-down under target opposing character": [
+"Fate's Kiss"
+],
+"destroy your performer": [
+"For the Family"
+],
+"target an opposing engaged character": [
+"Gallant Deeds"
+],
+"-n {parry}": [
+"Gallegos Blade"
+],
+"if your participant has equal or greater {inf} than the adversary": [
+"Glorious"
+],
+"if your participant has more {com} than the adversary": [
+"Gold or Steel"
+],
+"if your participant has more {fin} than the adversary": [
+"Gold or Steel"
+],
+"if you control this": [
+"Governor's Gardens",
+"Ole's Inn"
+],
+"if anghos has more {inf} than the adversary": [
+"Grand Merchant Anghos"
+],
+"if you control fewer characters than an opponent": [
+"Honorable"
+],
+"if the adversary is the only enemy character at this location": [
+"Horatio Lockwood"
+],
+"if your performer's location is uncontrolled and they are your only character there": [
+"Indomitable Will"
+],
+"if your participant has equal or greater {com} than the adversary, or is equipped with an eisenfaust attachment": [
+"Iron Reply"
+],
+"if the adversary is a mercenary or thug": [
+"Justice Served Cold"
+],
+"if you control an artifact at this location": [
+"Kaj Kousei"
+],
+"target an adjacent enemy character": [
+"Kaptain Kristian",
+"Razrushitel"
+],
+"if self is equipped with an eisenfaust attachment or there is an eisenfaust card in his dueling line": [
+"Kaspar Dietrich"
+],
+"if the equipped character has a melee weapon": [
+"Kaspar's Panzerhand"
+],
+"engage self's equipped ranged weapon": [
+"Katain DeWinter"
+],
+"engage your performer or discard a card": [
+"Knives Out"
+],
+"if your performer is equipped with a ranged weapon": [
+"Last Word"
+],
+"if your participant is equipped with a ranged weapon": [
+"Last Word"
+],
+"if this location is controlled by an opponent": [
+"Leverage"
+],
+"sink this card": [
+"Lodestone",
+"Penya"
+],
+"wound your other character at this location": [
+"Loyal"
+],
+"target an opposing engaged character with equal or less {inf}": [
+"Makepeace Botwighte"
+],
+"target a mercenary opposing your performer": [
+"Marooned"
+],
+"you may engage your performer. if you do, ignore all costs": [
+"Matushka's Efficiency"
+],
+"you may engage your performer, if you do, ignore all costs": [
+"Matushka's Song"
+],
+"-n {riposte}": [
+"Maya de La Rioja"
+],
+"if {docks} has no city cards or only events": [
+"Midnight Shipment"
+],
+"after self perform a maneuver": [
+"Miyato and Ota"
+],
+"if daichi's combat card is a flourish or sorcery": [
+"M\u014dri Daichi"
+],
+"if self's combat card is a sorcery and you control a strega at his location": [
+"Mourad"
+],
+"if your performer is the only character you control at this location": [
+"My Fight, Alone"
+],
+"if this is your only character at this location": [
+"My Fight, Alone"
+],
+"engage a melee weapon or eisenfaust attachment equipped to your performer": [
+"No More Words!"
+],
+"wound your unequipped performer": [
+"No Steel, No Surrender"
+],
+"discard your hand": [
+"Opulence"
+],
+"if your performer is at the chosen location": [
+"Path to Poluchatel"
+],
+"if self is at {docks}": [
+"Patricia Moustakas"
+],
+"if self is at {docks}, engage her": [
+"Patricia Moustakas"
+],
+"if the adversary is engaged and you control a mercenary at this location": [
+"Philip Hase"
+],
+"target an opposing character with lower {inf} than your performer": [
+"Point of Order"
+],
+"target an opposing non- leader character with lower {com} than your performer": [
+"Press the Advantage"
+],
+"if your performer is opposed": [
+"Provoking the Pack"
+],
+"if you control a thug or bodyguard at this location": [
+"Provoking the Pack"
+],
+"wound your performer unless they are a strega": [
+"Pull"
+],
+"engage your opposed performer": [
+"Pull the Strand"
+],
+"if your participant has n{fin} or more": [
+"Quick Reflexes"
+],
+"at the end of the round": [
+"Raise the Stakes"
+],
+"engage your performer and lose control of a city location": [
+"Rapsodia"
+],
+"target an adjacent enemy character equipped with attachment": [
+"Rat\u00f3n"
+],
+"discard two cards": [
+"Risky Undertaking",
+"Unfortunate"
+],
+"target an opposing non- leader character with equal or lower {inf}": [
+"Rosine Friese"
+],
+"if your performer has two or more wounds": [
+"Second Wind"
+],
+"target an enemy character at an adjacent city location": [
+"Seek Each Devil"
+],
+"if the adversary is engaged": [
+"Shield Rite"
+],
+"if your performer is a non- hero": [
+"Silver Tongue"
+],
+"if the adversary is a thug or mercenary": [
+"Sir Jack Harding"
+],
+"target an opposing equipped character": [
+"Solvente Universal"
+],
+"target a location with no characters or only mercenaries": [
+"Status Matters"
+],
+"while the adversary is a mercenary , this card has -n cost": [
+"Status Matters"
+],
+"if you have greater or equal {com} than the adversary": [
+"Sunder"
+],
+"if the adversary is a sorcerer or monster": [
+"Superstitious"
+],
+"wound the equipped performer": [
+"Syrneth Hand"
+],
+"target an opposing character with equal or lower {inf}": [
+"Tea and Cakes"
+],
+"target an available attachment at this location": [
+"Temnota"
+],
+"discard any number of cards": [
+"Tending the Wounded"
+],
+"destroy your performing character": [
+"The Great Game"
+],
+"target a character opposing your performer at a location you control": [
+"The Pressure is On"
+],
+"wound your other character at this location and engage this card": [
+"The Red Scepter"
+],
+"target an uncontrolled city location": [
+"Through Thick and Thin"
+],
+"target an engaged character at an adjacent city location": [
+"Tijani"
+],
+"if the adversary has lower {fin} than self": [
+"Tijani"
+],
+"destroy an attachment equipped to self": [
+"Tomas E Spielen"
+],
+"target an opposing character with n{com} or more": [
+"Torvo Espada"
+],
+"target two of your characters at your performer's location": [
+"Twist of the Arcana"
+],
+"-n {thrust}": [
+"Unsavory Salve"
+],
+"engage self and target an enemy character at an adjacent city location": [
+"Valeri Mikhailov"
+],
+"if you have more {inf} than the adversary": [
+"Veronica's Guile"
+],
+"if self has equal or more wounds than the adversary": [
+"Vissenta Scarpa"
+],
+"discard a relic or faith card and target an opposing character": [
+"Wilhelm D\u00fcnst"
+],
+"choose a controlled city location with no renown or no characters": [
+"Worldly"
+],
+"engage self's attachment": [
+"Yepikhodov Yepikvidich"
+],
+"engage a melee weapon or eisenfaust attachment equipped to your performer and target an opposing non- leader": [
+"Yield"
+],
+"if the adversary is a mercenary": [
+"You're Embarrassing Yourself"
+]
+},
+"duration": {
+"during pressures": [
+"\"Padre\" Anibal",
+"Claude de la Roche",
+"Don Constanzo Scarpa"
+],
+"until your next round": [
+"Answering the Call",
+"Precision"
+],
+"during a duel": [
+"Assassin's Garb",
+"Axelle Hubert",
+"Breastplate",
+"Devil Jonah's Bones",
+"Gallegos Blade",
+"So It Begins",
+"Tomoe Sango"
+],
+"during pressures initiated by an opponent": [
+"Astrid de Martinez"
+],
+"during it": [
+"Bastien Girard",
+"Rat\u00f3n"
+],
+"end of the day": [
+"Boon",
+"Devotion",
+"Don Constanzo Scarpa",
+"Leshiye of the Wood"
+],
+"for the rest of the duel": [
+"Borets",
+"The Cat's Glass"
+],
+"during the adversary's next round": [
+"Burnished Cuirass",
+"Gallegos Blade",
+"Maryam Benu Pleroma",
+"Master of Valroux Style",
+"Syrneth Hand"
+],
+"during any day": [
+"Crystal Eye"
+],
+"during a duel or by an opponent's effect": [
+"Desideria Colomberia"
+],
+"during setup": [
+"Don Constanzo Scarpa"
+],
+"during dusk": [
+"Don Constanzo Scarpa",
+"Eko Sorridi",
+"Joern Keitelsson",
+"Let Bygones Be Bygones",
+"Schwester Ise",
+"Siren's Scream",
+"Stubborn",
+"Under Cover of Night"
+],
+"until the action resolves": [
+"Fraternit\u00e9"
+],
+"during plunder": [
+"Greed"
+],
+"during a duel at {bazaar}": [
+"Gutter Full of Roses"
+],
+"next round": [
+"Iago Carlos de Soldano",
+"Rat\u00f3n"
+],
+"this duel": [
+"It's Personal"
+],
+"until you find a mercenary": [
+"Kaspar Dietrich"
+],
+"during dusk)": [
+"Let Bygones Be Bygones"
+],
+"until you find an attachment": [
+"Let's Haggle"
+],
+"next round begins": [
+"Lorenzo de Zepeda"
+],
+"during their next": [
+"Mireli's Revision"
+],
+"during their next round": [
+"Mysta",
+"Panzerhand",
+"Proper Drama"
+],
+"this day": [
+"Parley Gone Wrong"
+],
+"during dusk and you look at the top three cards of the city deck": [
+"Penya Shows the Way"
+],
+"during a duel and if you control a sorcerer": [
+"Port\u00e9 Travel"
+],
+"this round unless your adversary is absent": [
+"Second Wind"
+],
+"during {inf} pressures at adjacent locations": [
+"Solomonia Saboruvya"
+],
+"during the duel": [
+"Stand Your Ground"
+],
+"this round": [
+"Unravel the Thread"
+],
+"during planning": [
+"Ussuran Intrigue"
+],
+"during high drama": [
+"Winter's Winds"
+],
+"this duel becomes a duel of {fin} for the remainder of the duel": [
+"You Cheated!"
+]
+},
+"condition": {
+"while an\u00edbal is at a location with one or fewer renown": [
+"\"Padre\" Anibal"
+],
+"if an\u00edbal's location has no renown": [
+"\"Padre\" Anibal"
+],
+"if they do not": [
+"A Costly Accord",
+"Concealed Flintlock",
+"Disarm",
+"Explosive Ultimatum",
+"La Voix des Sans Voix",
+"Lorenzo de Zepeda",
+"Matchlock Musket",
+"Point of Order",
+"Polished Flintlock",
+"Torvo Espada",
+"Wrath of the Don",
+"Yield"
+],
+"unless your leader is a villain": [
+"A Fine Addition..."
+],
+"if your participant is destroyed the round this card is played": [
+"A Heroic End"
+],
+"if you are the first player": [
+"Adaptable",
+"Patricia Moustakas"
+],
+"if you are not the first player": [
+"Adaptable",
+"Lorenzo de Zepeda",
+"Maya de La Rioja"
+],
+"while your leader is at an uncontrolled location": [
+"Adrift in the Wind"
+],
+"if the adversary is wounded": [
+"Aja"
+],
+"if they are able)": [
+"Altruistic"
+],
+"if you control fewer locations than an opponent": [
+"Ambitious"
+],
+"if successful": [
+"Ambitious",
+"Blood Like Winter",
+"Captain's Coat",
+"Contempt and Hatred",
+"Early Morning Arrangements",
+"Friends at Court",
+"Kaspar's Occupation",
+"No Steel, No Surrender",
+"Pack Tactics",
+"Path to Poluchatel",
+"Pull the Strand",
+"R\u00e9putation M\u00e9rit\u00e9e",
+"Soline el Gato",
+"Strong Hands",
+"Tabard of the Fallen Musketeer",
+"Ussuran Intrigue"
+],
+"while you have a character with brute at the location of a challenge": [
+"Ambush"
+],
+"if self is engaged": [
+"Andare de Castillo"
+],
+"if self has equal or greater {com} and {inf} than the adversary": [
+"Angeline Demone"
+],
+"while you control another sorcerer at self's location": [
+"Angeline D\u00e8mone"
+],
+"if the discarded card was a sorcery": [
+"Angeline D\u00e8mone"
+],
+"while your leader is a hero or a diplomat": [
+"Appealing to the People"
+],
+"if your participant has more {inf} than the adversary": [
+"Arrogant"
+],
+"while their adversary is wounded": [
+"Assassin's Garb"
+],
+"if their controller does not control this location": [
+"Astute"
+],
+"while you control a duelist at this location": [
+"Axelle Hubert"
+],
+"if self is en garde": [
+"Axelle Hubert"
+],
+"if self was not wounded during it": [
+"Bastien Girard"
+],
+"if your participant is a diplomat": [
+"Battle of Wits"
+],
+"while self is opposed by two or more wounded characters": [
+"Benci Bommarito"
+],
+"if the challenge is refused": [
+"Benci Bommarito",
+"Censure",
+"Rat\u00f3n"
+],
+"while the adversary has more wounds than your participant": [
+"Bernoulli's Approach"
+],
+"while your leader is a villain": [
+"Bleed Out"
+],
+"if you do": [
+"Blood Mark",
+"Contempt and Hatred",
+"Devil Jonah's Bones",
+"Forged for Battle",
+"Matushka's Efficiency",
+"Matushka's Sight",
+"Matushka's Song",
+"Penya Shows the Way",
+"Razrushitel",
+"Rough 'em Up",
+"Yevgeni"
+],
+"only if there is no threat remaining in any threat pool": [
+"Bravado"
+],
+"while paying for this card": [
+"Bravos"
+],
+"while engaged": [
+"Carmella Vanessa Salvaggi",
+"Kaspar Dietrich",
+"Mourad",
+"Rena Klingenhalter",
+"Sigurd Ulfsen"
+],
+"if it is a sorcery": [
+"Cesca del Rosso"
+],
+"if not": [
+"Cesca del Rosso",
+"Razrushitel"
+],
+"if they have brute": [
+"Collateral Damage"
+],
+"if they have n{com} or less": [
+"Concealed Flintlock"
+],
+"if tied": [
+"Contempt and Hatred",
+"Kaspar's Occupation",
+"R\u00e9putation M\u00e9rit\u00e9e",
+"Soline el Gato",
+"Tabard of the Fallen Musketeer",
+"Ussuran Intrigue"
+],
+"if they refuse": [
+"Cornered",
+"Nazem ibn Umur"
+],
+"if it was from your hand": [
+"Corpse Speak"
+],
+"if their controller has more characters at this location than you": [
+"Courageous"
+],
+"if you have fewer renown than target player": [
+"Crabs in a Bucket"
+],
+"if the opponent's pressure succeeds": [
+"Crash the Party"
+],
+"while using your abilities": [
+"Daniella Dietrich",
+"Uwe Zimmerman"
+],
+"while paying for a faith or sorcery card": [
+"Daniella Dietrich"
+],
+"if another character intervenes": [
+"Danilo Danini"
+],
+"if you control that location": [
+"Devotion"
+],
+"if you control more diplomats at your performer's location than the amount of renown there": [
+"Diplomatic Immunity"
+],
+"while your participant has more {fin} than the adversary": [
+"Disarm"
+],
+"if you control a thug at that location": [
+"Don Constanzo Scarpa"
+],
+"if this card is in your home": [
+"Early Morning Arrangements"
+],
+"if your participant has greater {fin} than the adversary": [
+"El Gato's Mask"
+],
+"if self's combat card is a sorcery": [
+"Elena Agnelli"
+],
+"if she is opposed at the new location": [
+"Elina Georginova"
+],
+"while your musketeers are at a location with two or more renown": [
+"\u00c9p\u00e9e Sanglante"
+],
+"if each player has an equal number of characters at this location": [
+"Equal Claim"
+],
+"while equipped character is en garde": [
+"\u00c9ventail"
+],
+"if you have the fewest renown": [
+"Explosive Ultimatum",
+"Filling the Ranks"
+],
+"if an opponent controls this location": [
+"Explosive Ultimatum"
+],
+"if this card is equipped": [
+"Fate's Burden",
+"Fate's Silence"
+],
+"if you have the fewest characters": [
+"Filling the Ranks"
+],
+"if they are already engaged": [
+"For the Family",
+"Matchlock Musket",
+"Paid Off",
+"Press the Advantage",
+"Status Matters"
+],
+"unless their controller reveals their hand and discards a card": [
+"Giacinto"
+],
+"if this card is in your dueling line": [
+"Glorious",
+"Severing Arc",
+"Victorious"
+],
+"if your participant has equal or greater {inf} than the adversary": [
+"Glorious"
+],
+"if your participant has more {com} than the adversary": [
+"Gold or Steel"
+],
+"unless the adversary suffers a wound": [
+"Gold or Steel"
+],
+"if your participant has more {fin} than the adversary": [
+"Gold or Steel",
+"Valroux Exemplar"
+],
+"if you control this": [
+"Governor's Gardens",
+"Ole's Inn"
+],
+"if anghos has more {inf} than the adversary": [
+"Grand Merchant Anghos"
+],
+"while an opponent has more renown than you": [
+"Guill\u00e9n de Murrieta"
+],
+"if your performer is a hero or knight": [
+"Heroic Intervention"
+],
+"unless the adversary is a sorcerer": [
+"Hexenjagd"
+],
+"if you control fewer characters than an opponent": [
+"Honorable"
+],
+"if the adversary is the only enemy character at this location": [
+"Horatio Lockwood"
+],
+"while self is participating in a duel": [
+"Iago Carlos de Soldano"
+],
+"if this location is uncontrolled": [
+"Iaijutsu Strike",
+"Worldly"
+],
+"if this location is controlled": [
+"Iaijutsu Strike"
+],
+"if your performer's location is uncontrolled and they are your only character there": [
+"Indomitable Will"
+],
+"as long as your performer is there": [
+"Indomitable Will"
+],
+"if your performer leaves this location": [
+"Indomitable Will"
+],
+"while self is equipped with a weapon": [
+"\u00cd\u00f1igo Rocoso"
+],
+"if they have more cards in hand than you": [
+"\u00cd\u00f1igo Rocoso"
+],
+"if your participant is an academic": [
+"Insightful"
+],
+"while your participant is equipped with an eisenfaust attachment": [
+"Iron Reply"
+],
+"if your participant has equal or greater {com} than the adversary": [
+"Iron Reply"
+],
+"if they are destroyed claim the location": [
+"It's Personal"
+],
+"while you control a diplomat": [
+"Jack Trades"
+],
+"if your participant is an academic or hunter": [
+"J\u00e4gerarmbrust"
+],
+"if you control another musketeer at this location": [
+"Jean Urbain"
+],
+"if any of the revealed cards has the named trait": [
+"Julius Caligari"
+],
+"if the adversary is a mercenary or thug": [
+"Justice Served Cold"
+],
+"if you control an artifact at this location": [
+"Kaj Kousei"
+],
+"while equipping an artifact to one of your characters": [
+"Kaj Kousei"
+],
+"if self is equipped with an eisenfaust attachment or there is an eisenfaust card in his dueling line": [
+"Kaspar Dietrich"
+],
+"if the equipped character has a melee weapon": [
+"Kaspar's Panzerhand"
+],
+"if your performer is equipped with a ranged weapon": [
+"Last Word",
+"Vantage Point"
+],
+"if your participant is equipped with a ranged weapon": [
+"Last Word"
+],
+"if they are at {bazaar}": [
+"Let's Haggle"
+],
+"if your leader is a villain or pirate": [
+"Leverage"
+],
+"if this location is controlled by an opponent": [
+"Leverage"
+],
+"if you control more non- mercenaries at that location than each opponent": [
+"Loyal"
+],
+"if your participant has n{fin} or more": [
+"Main Gauche",
+"Quick Reflexes"
+],
+"unless their controller returns that character to their approach deck and musters a different character": [
+"Manipulative"
+],
+"if you control three or more strega": [
+"Manipulative"
+],
+"while the adversary is engaged": [
+"Master of Valroux Style"
+],
+"unless they sink two cards from their hand": [
+"Matushka's Shears"
+],
+"if you control a sorcerer at this location": [
+"Matushka's Song"
+],
+"if you control an academic": [
+"Meeting of the Minds",
+"Proper Study"
+],
+"if {docks} has no city cards or only events": [
+"Midnight Shipment"
+],
+"if the equipped participant has n {fin} or more": [
+"Mireli Sabre"
+],
+"if the equipped participant has n {com} or more": [
+"Mireli Sabre"
+],
+"if both are satisfied": [
+"Mireli Sabre"
+],
+"if daichi's combat card is a flourish or sorcery": [
+"M\u014dri Daichi"
+],
+"if an opponent controls more locations than you": [
+"Motion to Delay"
+],
+"if self's combat card is a sorcery and you control a strega at his location": [
+"Mourad"
+],
+"if they do": [
+"Move Along",
+"Torvo Espada"
+],
+"if your performer is the only character you control at this location": [
+"My Fight, Alone"
+],
+"if this is your only character at this location": [
+"My Fight, Alone"
+],
+"if the destroyed character was a zealot": [
+"Noble Sacrifice"
+],
+"if you have an en garde musketeer at this location": [
+"Odette Dubois d'Arrent"
+],
+"if your participant was a zealot or hunter": [
+"Overzealous"
+],
+"while your performer is a villain or scoundrel": [
+"Paid Off"
+],
+"only if they added or moved a renown there this day": [
+"Parley Gone Wrong"
+],
+"if their adversary intervened": [
+"Passionate"
+],
+"if your performer is at the chosen location": [
+"Path to Poluchatel"
+],
+"while self is at {docks}": [
+"Patricia Moustakas"
+],
+"if she is en garde": [
+"Patricia Moustakas"
+],
+"if self is at {docks}": [
+"Patricia Moustakas"
+],
+"while self is at a location you control": [
+"Pavel Ivanov"
+],
+"if you control this location": [
+"Penya Shows the Way"
+],
+"if the adversary is engaged and you control a mercenary at this location": [
+"Philip Hase"
+],
+"if you control a sorcerer": [
+"Port\u00e9 Travel"
+],
+"if the adversary gambles during their next round": [
+"Proper Drama"
+],
+"if your performer is opposed": [
+"Provoking the Pack"
+],
+"if you control a thug or bodyguard at this location": [
+"Provoking the Pack"
+],
+"unless they are a strega": [
+"Pull"
+],
+"while your performer is an zealot": [
+"Rapsodia"
+],
+"if they were not wounded during it": [
+"Rat\u00f3n"
+],
+"if your performer is a duelist": [
+"Rattle the Rigging",
+"When Least Expected "
+],
+"while self has a ranged card in her dueling line": [
+"Raven"
+],
+"while ren's adversary controls equal or more characters than you": [
+"Ren"
+],
+"while self has a weapon equipped": [
+"Rena Klingenhalter"
+],
+"if scoundrel) and choose one": [
+"Roll the Bones"
+],
+"while self is opposing a sorcerer": [
+"Rosine Friese"
+],
+"if they are a sorcerer": [
+"Rosine Friese"
+],
+"unless opponent discards n": [
+"Rumours of the Crimson Roger"
+],
+"if their controller has fewer cards in hand than you": [
+"Sanjay"
+],
+"if you control a strega at this location": [
+"Sarafina"
+],
+"while wounded": [
+"Schwester Ise"
+],
+"if your performer has two or more wounds": [
+"Second Wind"
+],
+"unless your adversary is absent": [
+"Second Wind"
+],
+"while your performer is an academic or hunter": [
+"Seek Each Devil"
+],
+"if the adversary is engaged": [
+"Shield Rite"
+],
+"if your participant is en garde": [
+"Shield Rite"
+],
+"while your performer is a merchant or scoundrel": [
+"Silver Tongue"
+],
+"if your performer is a non- hero": [
+"Silver Tongue"
+],
+"if the adversary is a thug or mercenary": [
+"Sir Jack Harding"
+],
+"if it has no renown": [
+"Siren's Scream"
+],
+"while {forums} is uncontrolled": [
+"Solomonia Saboruvya"
+],
+"while self is at {forums}": [
+"Solomonia Saboruvya"
+],
+"if the equipped character is a strega": [
+"Sorte Deck"
+],
+"if your adversary is destroyed during the duel": [
+"Stand Your Ground"
+],
+"while the adversary is a mercenary": [
+"Status Matters"
+],
+"if your adversary is a sorcerer": [
+"Suffer Not the Wicked"
+],
+"if you have greater or equal {com} than the adversary": [
+"Sunder"
+],
+"if the adversary is a sorcerer or monster": [
+"Superstitious"
+],
+"if the challenge is accepted": [
+"Sworn Swords"
+],
+"if your character that participated is at self's location": [
+"Takama Siad"
+],
+"if it was an artifact": [
+"Temnota"
+],
+"while self is participating in a duel at {bazaar}": [
+"T\u00e9rence Rois"
+],
+"if you do not": [
+"The Boar's Guile"
+],
+"if the chosen character is at home": [
+"The Boar's Guile"
+],
+"while the adversary is at this location": [
+"The Cat's Glass"
+],
+"while parleying with a mercenary": [
+"The Song of Eisen"
+],
+"if there are no available mercenaries and attachments": [
+"The Song of Eisen"
+],
+"if they have lower {fin} than self": [
+"Tijani"
+],
+"if the adversary has lower {fin} than self": [
+"Tijani"
+],
+"while your performer is a scoundrel or diplomat": [
+"Tip the Scales"
+],
+"if sango's location is uncontrolled": [
+"Tomoe Sango"
+],
+"unless they discard a card": [
+"Torres Cloak"
+],
+"while self has two or more wounds": [
+"Torsten Vakt"
+],
+"if there is an aldana card in self's dueling line": [
+"Torvo Espada"
+],
+"while this card is targeting a hero or a scoundrel": [
+"Triage"
+],
+"if your performer is a zealot": [
+"Trial of Faith"
+],
+"while gambling": [
+"Unravel the Thread"
+],
+"while the adversary is a sorcerer": [
+"Uwe Zimmerman"
+],
+"if self has fewer wounds than the adversary": [
+"Valeri Mikhailov"
+],
+"if you have three or more other cards in your dueling line": [
+"Valroux Exemplar"
+],
+"unless they engage": [
+"Vantage Point"
+],
+"if it was in your hand": [
+"Ved'ma"
+],
+"if you have more {inf} than the adversary": [
+"Veronica's Guile"
+],
+"if self has equal or more wounds than the adversary": [
+"Vissenta Scarpa"
+],
+"if your thug was targeted this way": [
+"Vittoria Anselmo"
+],
+"while sigurd is en garde": [
+"Vladislav Novikoff"
+],
+"if your participant is equipped with a weapon": [
+"Well Equipped"
+],
+"if they were a sorcerer": [
+"Wilhelm D\u00fcnst"
+],
+"if this card was gambled": [
+"Wily"
+],
+"while paying for a non-character card": [
+"Yevgeni"
+],
+"if the adversary is a mercenary": [
+"You're Embarrassing Yourself"
+]
+},
+"state": {
+"en garde": [
+"\"Padre\" Anibal",
+"A Costly Accord",
+"Adaptable",
+"Aim\u00e9e Barrere",
+"Amour",
+"Appealing to the People",
+"Astrid de Martinez",
+"Axelle Hubert",
+"Burn like Mice",
+"Carnaval",
+"Claude de la Roche",
+"Confusion",
+"Crash the Party",
+"Diplomatic Envoy",
+"Elina Georginova",
+"Fate's Burden",
+"Gallant Deeds",
+"Hans Offenheim",
+"Inauguration Day",
+"La Voix des Sans Voix",
+"Odette Dubois d'Arrent",
+"Overzealous",
+"Panacea",
+"Passionate",
+"Patricia Moustakas",
+"Plans within Plans",
+"Shield Rite",
+"Tijani",
+"Turais Dall",
+"Until Morale Improves",
+"Valiant Spirit",
+"Ved'ma",
+"Vladislav Novikoff",
+"Voice of the Gods",
+"Well Equipped",
+"Wrath of the Don",
+"Yepikhodov Yepikvidich",
+"Yevgeni",
+"\u00c9ventail",
+"\u00cd\u00f1igo Rocoso"
+],
+"equipped": [
+"A Fine Addition...",
+"Assassin's Garb",
+"Boon",
+"Breastplate",
+"Cavalier Hat",
+"Corpse Speak",
+"Croc de Lion",
+"Cross of the Martyrs",
+"Damya Kahina",
+"Dark Gift",
+"Devil Jonah's Bones",
+"Eager Blade",
+"Ekaterina Ilyanava",
+"El Gato's Mask",
+"Fate's Burden",
+"Fate's Silence",
+"Fight Through the Pain",
+"Forged for Battle",
+"Gallegos Blade",
+"Guild Triskelion",
+"Henri Michelet",
+"I Know that Trick!",
+"Iron Reply",
+"Iron and Velvet",
+"J\u00e4gerarmbrust",
+"Kaiser Schnurrbart",
+"Kalla Forsberg",
+"Kalla and Adelheide",
+"Kaspar Dietrich",
+"Kaspar's Panzerhand",
+"Katain DeWinter",
+"Last Word",
+"Leather Spaulders",
+"Legion's Caress",
+"Lodestone",
+"Mireli Sabre",
+"No More Words!",
+"Object of Wonder",
+"Panzerhand",
+"Penya",
+"Rat\u00f3n",
+"Rena Klingenhalter",
+"Sabotage",
+"Severing Arc",
+"Shackles ",
+"Silver Spine",
+"Solvente Universal",
+"Sorte Deck",
+"Syrneth Compass",
+"Syrneth Hand",
+"Syrneth Puzzle Box",
+"Tabard of the Fallen Musketeer",
+"Temnota",
+"Tomas E Spielen",
+"Torres Cloak",
+"Unfortunate",
+"Vantage Point",
+"Well Equipped",
+"Yield",
+"\u00c9ventail",
+"\u00cd\u00f1igo Rocoso"
+],
+"destroyed": [
+"A Heroic End",
+"Blood Money",
+"Damya Kahina",
+"Desideria Colomberia",
+"Don Constanzo Scarpa",
+"Fate's Kiss",
+"Friends at Court",
+"Glorious",
+"Gutter Full of Roses",
+"It's Personal",
+"Joern Keitelsson",
+"Noble Sacrifice",
+"Odette Dubois d'Arrent",
+"Stand Your Ground",
+"Syrneth Hand",
+"The Great Game",
+"Victorious",
+"Vissenta Scarpa"
+],
+"uncontrolled": [
+"Adrift in the Wind",
+"Astrid de Martinez",
+"Carnaval",
+"Equal Claim",
+"Iaijutsu Strike",
+"Indomitable Will",
+"Solomonia Saboruvya",
+"Status Matters",
+"Teeth of the Drachen",
+"Through Thick and Thin",
+"Tomoe Sango",
+"Worldly"
+],
+"wounded": [
+"Aja",
+"Assassin's Garb",
+"Bastien Girard",
+"Benci Bommarito",
+"Bleed Out",
+"Blood Money",
+"Breastplate",
+"It's Personal",
+"Penya",
+"Rat\u00f3n",
+"Schwester Ise",
+"Sorte Deck",
+"Suffer Not the Wicked"
+],
+"engaged": [
+"Andare de Castillo",
+"Angeline D\u00e8mone",
+"Blood in the Water",
+"Carmella Vanessa Salvaggi",
+"Croc de Lion",
+"Edeline Trinken",
+"For the Family",
+"Gallant Deeds",
+"Hexenjagd",
+"Jak-Sen",
+"Kaj Kousei",
+"Kaspar Dietrich",
+"Makepeace Botwighte",
+"Master of Valroux Style",
+"Matchlock Musket",
+"Matushka's Command",
+"Mourad",
+"Move Along",
+"Nazem ibn Umur",
+"Not Today",
+"Paid Off",
+"Philip Hase",
+"Press the Advantage",
+"Rena Klingenhalter",
+"Sabotage",
+"Shield Rite",
+"Siesta",
+"Sigurd Ulfsen",
+"Status Matters",
+"Tijani",
+"Ved'ma"
+],
+"revealed": [
+"Blood in the Water",
+"Crabs in a Bucket",
+"El Gato's Mask",
+"Festival of Fools",
+"Gustavo",
+"Ivy",
+"Julius Caligari",
+"Kaj Kousei",
+"Monet Dant\u00e8s",
+"Otto Streit",
+"Shifting Tides",
+"Siren's Scream",
+"The Cat's Embargo"
+],
+"controlled": [
+"Castillian Caper",
+"Curious",
+"Honorable",
+"Iaijutsu Strike",
+"Leshiye of the Wood",
+"Leverage",
+"Motion to Delay",
+"Worldly"
+],
+"facedown": [
+"Devotion"
+],
+"face-down": [
+"Fate's Kiss"
+],
+"recruited": [
+"Julius Caligari",
+"Kaptain Kristian"
+],
+"mustered": [
+"Lucas Martinez - Damned",
+"Lucas Martinez - Doomed",
+"Manipulative"
+]
+},
+"trigger": {
+"when rosa's combat card is a revelry": [
+"\"Prima\" Rosa"
+],
+"after a character moves to rosa's location": [
+"\"Prima\" Rosa"
+],
+"at the end of planning": [
+"A Shared Interest",
+"Early Morning Arrangements",
+"No Rest for the Wicked",
+"Proper Study"
+],
+"when your performer issues a challenge": [
+"Adrift in the Wind"
+],
+"after an opponent's effect engages your other musketeer at this location": [
+"Aim\u00e9e Barrere"
+],
+"when an opponent's ability would wound": [
+"Altruistic"
+],
+"when a challenge is issued": [
+"Ambush",
+"Fraternit\u00e9"
+],
+"when a duel occurs at this location": [
+"Andare de Castillo"
+],
+"at the beginning of the first round": [
+"Andare de Castillo",
+"Leja Juska"
+],
+"when target opposing non- sorcerer intervenes or refuses a challenge": [
+"Andriana Dondolo"
+],
+"when self would engage from moving": [
+"Angeline Demone"
+],
+"after self moves to a city location": [
+"Angeline D\u00e8mone",
+"Monet Dant\u00e8s"
+],
+"when they gamble": [
+"Assassin's Garb",
+"Gallegos Blade"
+],
+"after an opposing adversary announces their combat card": [
+"Axelle Hubert"
+],
+"when your round ends": [
+"Bastien Girard",
+"Daniella Dietrich",
+"Fight Through the Pain",
+"Hexenjagd",
+"Hidden Corridors",
+"Improvised Weapon",
+"Not Today",
+"Regroup",
+"Unfortunate"
+],
+"when this card is revealed": [
+"Blood in the Water",
+"Crabs in a Bucket",
+"Festival of Fools",
+"Siren's Scream"
+],
+"after a character at this location becomes engaged": [
+"Blood in the Water"
+],
+"when your opponent's risk targets your performer": [
+"Blood Like Winter"
+],
+"when an opposing character is destroyed": [
+"Blood Money"
+],
+"at the end of the day": [
+"Boon",
+"Devotion",
+"Leshiye of the Wood"
+],
+"when your adversary's round of a duel ends": [
+"Bravado"
+],
+"the first time the equipped character would suffer any amount of wounds": [
+"Breastplate"
+],
+"when the equipped character is wounded": [
+"Breastplate"
+],
+"at the end of high drama": [
+"Burn like Mice",
+"Equal Claim",
+"Fate's Burden",
+"Fate's Silence",
+"Festival of Fools",
+"Motion to Delay",
+"Shackles ",
+"The Song of Eisen",
+"Tomoe Sango"
+],
+"at the end of dawn": [
+"Cesca del Rosso"
+],
+"after self performs a sorcerer ability": [
+"Cesca del Rosso",
+"Desideria Colomberia",
+"Elina Georginova"
+],
+"after self performed a sorcerer ability": [
+"Cesca del Rosso"
+],
+"when self's location is pressured": [
+"Claude de la Roche"
+],
+"when renown would be moved from this location": [
+"Commanding"
+],
+"after an opponent passes": [
+"Confusion"
+],
+"when an opponent initiates a pressure": [
+"Crash the Party"
+],
+"when an opponent targets your character at this location": [
+"Cross of the Martyrs"
+],
+"after you equip this card": [
+"Crystal Eye"
+],
+"after an opponent plays the chosen card during any day": [
+"Crystal Eye"
+],
+"at the end of dusk": [
+"Deal with the Devil"
+],
+"after your thug at this location is destroyed during a duel or by an opponent's effect": [
+"Desideria Colomberia"
+],
+"when a character equips this card": [
+"Devil Jonah's Bones"
+],
+"when the equipped character gambles during a duel": [
+"Devil Jonah's Bones",
+"Gallegos Blade"
+],
+"after your thug is destroyed": [
+"Don Constanzo Scarpa"
+],
+"before the end of the day": [
+"Don Constanzo Scarpa"
+],
+"after moving home during dusk": [
+"Don Constanzo Scarpa"
+],
+"after a hunter or berserker equips this card": [
+"Drachenblut"
+],
+"at the end of your round": [
+"Drachenblut"
+],
+"after this card enters a discard pile": [
+"Eager Blade"
+],
+"when the equipped character plays a combat card": [
+"Eager Blade"
+],
+"after a duel": [
+"Edeline Trinken",
+"Takama Siad"
+],
+"after an opponent claims this location": [
+"Ekaterina Ilyanava"
+],
+"after self's location is claimed": [
+"Ekaterina Ilyanava"
+],
+"when an opponent collects renown from this location": [
+"Ekaterina Ilyanava"
+],
+"before an opposing character moves from this location": [
+"Eko Sorridi"
+],
+"when this character would en garde": [
+"Fate's Burden"
+],
+"when that character is destroyed": [
+"Fate's Kiss"
+],
+"at the beginning of high drama": [
+"Filling the Ranks"
+],
+"when your character issues a challenge or intervenes": [
+"Forged for Battle"
+],
+"when an ability is announced": [
+"Fraternit\u00e9"
+],
+"before performers and targets are chosen": [
+"Fraternit\u00e9"
+],
+"after a duel where your adversary was destroyed": [
+"Friends at Court"
+],
+"after your adversary is destroyed": [
+"Glorious",
+"Victorious"
+],
+"when discarding cards to pay costs": [
+"Grand Merchant Anghos"
+],
+"when discarded to pay costs": [
+"Grand Merchant Anghos"
+],
+"after paying costs": [
+"Grand Merchant Anghos"
+],
+"after your round of the duel begins": [
+"Grandfather's Hammer"
+],
+"when a renown would be moved to or from your performer's location": [
+"Greed"
+],
+"when a player would collect renown from your performer's location": [
+"Greed"
+],
+"when a player's adversary is destroyed during a duel at {bazaar}": [
+"Gutter Full of Roses"
+],
+"when an opposing character recruits a mercenary": [
+"Hans Offenheim"
+],
+"when self issues a challenge": [
+"Henri Michelet",
+"Jesse Nkansa",
+"Turais Dall"
+],
+"after a challenge is issued": [
+"Heroic Intervention"
+],
+"when a sorcerer": [
+"Hexenjagd"
+],
+"after an opposing character moved to an adjacent location": [
+"Horatio Lockwood"
+],
+"at the start of the adversary's next round": [
+"Iago Carlos de Soldano"
+],
+"when a pressure occurs at this location": [
+"Inauguration Day"
+],
+"at the end of the round": [
+"Raise the Stakes",
+"\u00cd\u00f1igo Rocoso"
+],
+"when your participant at this location gambles": [
+"Ivy"
+],
+"after your participant reveals their gambled cards": [
+"Ivy"
+],
+"before choosing one as a combat card": [
+"Ivy"
+],
+"when the equipped character gambles": [
+"J\u00e4gerarmbrust"
+],
+"when self's combat card is a sorcery": [
+"Jak-Sen"
+],
+"when your character at self's location would be moved or engaged by an opponent's effect": [
+"Jak-Sen"
+],
+"after self musters": [
+"Joern Keitelsson",
+"Lucas Martinez - Damned"
+],
+"when their wounds equal their resolve) when self's challenge is refused": [
+"Joern Keitelsson"
+],
+"after self is recruited or moves to a city location": [
+"Julius Caligari"
+],
+"after an opposing character moves to an adjacent city location": [
+"Kaiser Schnurrbart"
+],
+"after kaj musters": [
+"Kaj Kousei"
+],
+"after you recruit self": [
+"Kalla and Adelheide",
+"Millstone Rhud"
+],
+"after searching": [
+"Kalla and Adelheide"
+],
+"when self equips an attachment": [
+"Kalla Forsberg"
+],
+"after kristian is recruited or sent to the locker": [
+"Kaptain Kristian"
+],
+"when self parleys": [
+"Kaspar Dietrich"
+],
+"when the equipped participant's adversary announces a technique": [
+"Kaspar's Panzerhand"
+],
+"when self performs an ability on a ranged card": [
+"Katain DeWinter"
+],
+"when an opponent's ability would wound the equipped character": [
+"Leather Spaulders"
+],
+"after the equipped character en gardes": [
+"Legion's Caress"
+],
+"when a duel occurs at self's location": [
+"Leja Juska"
+],
+"at the beginning of dusk": [
+"Let Bygones Be Bygones",
+"Oath of Vengeance",
+"Penya Shows the Way",
+"The Boar's Guile",
+"Under Cover of Night",
+"Yevgeni"
+],
+"after you equip a weapon": [
+"Let the Sword Decide"
+],
+"when the adversary announces a maneuver or technique": [
+"Let the Sword Decide"
+],
+"when a challenge is issued to your diplomat at this location": [
+"Lord Stranahan III"
+],
+"when you announce an ability": [
+"Lorenzo de Zepeda"
+],
+"when their next round begins": [
+"Lorenzo de Zepeda"
+],
+"when a pressure occurs": [
+"Loyal"
+],
+"at the beginning of dawn": [
+"Lucas Martinez - Damned"
+],
+"after self martinez \"doomed\" is mustered": [
+"Lucas Martinez - Doomed"
+],
+"after this card is sent to the locker": [
+"Lucas Martinez - Doomed"
+],
+"when a character opposing self equips a card": [
+"Makepeace Botwighte"
+],
+"after target character is mustered from an approach deck": [
+"Manipulative"
+],
+"the first time a risk targets self each day": [
+"Maryam Benu Pleroma"
+],
+"when an opposing character is sent to the locker": [
+"Matushka's Shears"
+],
+"when a pressure occurs at your performer's location": [
+"Meeting of the Minds"
+],
+"when the adversary announces their combat card": [
+"Mireli's Revision",
+"Raise the Stakes"
+],
+"after self perform a maneuver": [
+"Miyato and Ota"
+],
+"when daichi issues a challenge": [
+"M\u014dri Daichi"
+],
+"when your strega at this location is challenged": [
+"Mourad"
+],
+"when this card would be put in the discard pile": [
+"Mysta"
+],
+"after an opposing character issues a challenge": [
+"Mysta"
+],
+"when self issues a challenge to an enemy character": [
+"Nazem ibn Umur"
+],
+"after your red hand 's challenge is refused": [
+"No Mercy"
+],
+"after your character at a city location is destroyed": [
+"Noble Sacrifice"
+],
+"after your musketeer destroys their adversary": [
+"Oath of Vengeance"
+],
+"when equipping this card": [
+"Object of Wonder"
+],
+"when your non- mercenary character is sent to the locker": [
+"Object of Wonder"
+],
+"when a pressure succeeds with a difference of n or less": [
+"Objection!"
+],
+"after another character at this location is destroyed": [
+"Odette Dubois d'Arrent"
+],
+"after a challenge is issued at this location": [
+"Odette Dubois d'Arrent"
+],
+"before choosing to intervene": [
+"Odette Dubois d'Arrent"
+],
+"when self is challenged": [
+"Odette Dubois d'Arrent"
+],
+"when a challenge is accepted at this location": [
+"Odette Dubois d'Arrent"
+],
+"when paying for this card": [
+"Panacea"
+],
+"when equipped participant's adversary announces a combat card": [
+"Panzerhand"
+],
+"after your performer intervenes": [
+"Passionate"
+],
+"after your performer's challenge is accepted": [
+"Passionate"
+],
+"after an opponent claims a location": [
+"Pavel Ivanov"
+],
+"when self participates in a duel or would be wounded": [
+"Penya"
+],
+"after it resolves": [
+"Penya",
+"Ved'ma"
+],
+"after self equips an attachment": [
+"Philip Hase"
+],
+"after you claim a location that has an opposing character": [
+"Plans within Plans"
+],
+"when a pressure at this location would succeed by one or fewer": [
+"Pompon"
+],
+"when played during a duel and": [
+"Port\u00e9 Travel"
+],
+"after playing": [
+"Port\u00e9 Travel"
+],
+"after an enemy character moved from this location to a different city location": [
+"Predatory Pursuit"
+],
+"when your character at your performer's location is targeted by an opponent with more cards in hand than you": [
+"Premonition"
+],
+"when a card is played": [
+"Premonition"
+],
+"when it is announced": [
+"Premonition"
+],
+"before choosing targets": [
+"Premonition"
+],
+"after you claim a location": [
+"Proper Study"
+],
+"when an opponent's ability wounds your character": [
+"Quick Reflexes"
+],
+"at the end of the adversary's next round": [
+"Rat\u00f3n"
+],
+"when your challenge is refused": [
+"Relentless"
+],
+"when the duel would end": [
+"Relentless"
+],
+"after you resolve your wounds": [
+"Rough 'em Up"
+],
+"when self's challenge is refused": [
+"Sanjay"
+],
+"after an opponent discards a card due to your effect": [
+"Sanjay"
+],
+"when this gambles": [
+"Sarafina"
+],
+"after an enemy character moves to this location": [
+"Schwester Ise"
+],
+"after your character moves to a city location": [
+"Sea Legs"
+],
+"when he does": [
+"Servo Scarpa"
+],
+"after the adversary performs a technique": [
+"Severing Arc"
+],
+"when an opponent's ability would wound your performer": [
+"Shield Rite"
+],
+"when this scheme is revealed": [
+"Shifting Tides"
+],
+"when vladislav intervenes": [
+"Sigurd Ulfsen"
+],
+"the first time an opponent's risk targets the equipped character": [
+"Silver Spine"
+],
+"when an opponent equips a card to a character opposing your scoundrel": [
+"Smuggling Run"
+],
+"after a character moves to this location": [
+"Soline el Gato"
+],
+"after an action resolves": [
+"Soline el Gato"
+],
+"after a character at this location is wounded": [
+"Sorte Deck"
+],
+"when accepted": [
+"Stand Your Ground"
+],
+"when a challenge is issued at this location": [
+"Stiletto"
+],
+"before intervening": [
+"Stiletto"
+],
+"before your character moves": [
+"Stubborn"
+],
+"when your performer intervenes": [
+"Subtle "
+],
+"when a challenge issued by your zealot or hunter is refused": [
+"Suffer Not the Wicked"
+],
+"after a character equips an attachment at {bazaar}": [
+"T\u00e9rence Rois"
+],
+"when self's duel ends": [
+"Terrell Brandt"
+],
+"when the chosen character is your adversary": [
+"The Boar's Guile"
+],
+"when a character at this location accepts a challenge": [
+"The Cat's Glass"
+],
+"when gambling": [
+"The Cat's Glass"
+],
+"after a character is destroyed": [
+"The Great Game"
+],
+"when a non- artifact attachment equipped to your character at this location would be put into a discard pile": [
+"Tomas E Spielen"
+],
+"when the equipped participant's adversary would resolve a maneuver or technique": [
+"Torres Cloak"
+],
+"when a sorcery or a sorcerer ability targets self": [
+"Torsten Vakt"
+],
+"when your performer's location is pressured with {inf}": [
+"Trial of Faith"
+],
+"when your performer reveals this card while gambling": [
+"Unravel the Thread"
+],
+"at the start of the first round of the following duel": [
+"Unsanctioned Duel"
+],
+"when one or more of your cards is targeted": [
+"Unyielding Loyalty"
+],
+"after you add a renown to a location": [
+"Urraca de Murrieta"
+],
+"when any player moves or adds any amount of renown to any location": [
+"Ussuran Intrigue"
+],
+"when a pressure occurs at an adjacent location": [
+"Vantage Point"
+],
+"after you play a sorcery from your hand that engaged self": [
+"Ved'ma"
+],
+"after your red hand is destroyed at this location": [
+"Vissenta Scarpa"
+],
+"when an opponent targets self": [
+"Vittoria Anselmo"
+],
+"after any character enters play during high drama": [
+"Winter's Winds"
+],
+"when self plays a combat card": [
+"Yevgeni"
+],
+"after self's challenge is refused": [
+"Yevgeni"
+],
+"when a challenge is issued by an opposing mercenary": [
+"You're Embarrassing Yourself"
+]
+},
+"zone": {
+"city card": [
+"\"Prima\" Rosa",
+"Arson",
+"Cats in Every Corner",
+"Early Morning Arrangements",
+"Midnight Shipment",
+"No Rest for the Wicked",
+"R\u00e9putation M\u00e9rit\u00e9e",
+"Shifting Tides",
+"Through Thick and Thin"
+],
+"the locker": [
+"A New Strategy",
+"Ambitious",
+"Corpse Speak",
+"Deal with the Devil",
+"Grand Merchant Anghos",
+"Kaptain Kristian",
+"Leshiye of the Wood",
+"Lucas Martinez - Damned",
+"Lucas Martinez - Doomed",
+"Matushka's Shears",
+"Meeting of the Minds",
+"Miyato and Ota",
+"Object of Wonder",
+"Solvente Universal",
+"Strength of Ten",
+"Temnota",
+"Under Cover of Night",
+"Ved'ma",
+"Voice of the Gods"
+],
+"city location": [
+"A Shared Interest",
+"Andriana Dondolo",
+"Angeline D\u00e8mone",
+"Bleed Out",
+"Blood Mark",
+"Blood Money",
+"Ciphered Tome",
+"Come Hither",
+"Confusion",
+"Daniella Dietrich",
+"Depose",
+"Early Morning Arrangements",
+"Ekaterina Ilyanava",
+"Elina Georginova",
+"Giacinto",
+"Hidden Corridors",
+"Julius Caligari",
+"Kaiser Schnurrbart",
+"Kaj Kousei",
+"Knives Out",
+"Last Word",
+"Legion's Caress",
+"Matchlock Musket",
+"Maya de La Rioja",
+"Midnight Shipment",
+"Monet Dant\u00e8s",
+"Noble Sacrifice",
+"Pack Tactics",
+"Penya",
+"Point of Order",
+"Predatory Pursuit",
+"Rapsodia",
+"Regroup",
+"Sea Legs",
+"Seek Each Devil",
+"Shifting Tides",
+"Sir Jack Harding",
+"Smuggled Item",
+"Smuggling Run",
+"Soline el Gato",
+"Stratege",
+"Through Thick and Thin",
+"Tijani",
+"Tip the Scales",
+"Valeri Mikhailov",
+"Worldly"
+],
+"home": [
+"Amour",
+"Armed and Marshaled",
+"Burn like Mice",
+"Commanding",
+"Confusion",
+"Danilo Danini",
+"Don Constanzo Scarpa",
+"Early Morning Arrangements",
+"Filling the Ranks",
+"For the Family",
+"Hans Offenheim",
+"Hexenjagd",
+"Kaj Kousei",
+"Leshiye of the Wood",
+"Let Bygones Be Bygones",
+"Lodestone",
+"Makepeace Botwighte",
+"Matushka's Command",
+"Move Along",
+"No Steel, No Surrender",
+"Not Today",
+"Paid Off",
+"Penya Shows the Way",
+"Press the Advantage",
+"Razrushitel",
+"Rosine Friese",
+"Rumours of the Crimson Roger",
+"Schwester Ise",
+"Siesta",
+"The Boar's Guile",
+"Under Cover of Night",
+"Veronica's Guile",
+"Vittoria Anselmo",
+"\u00cd\u00f1igo Rocoso"
+],
+"discard pile": [
+"Armed and Marshaled",
+"Bravos",
+"Corpse Speak",
+"Don Constanzo Scarpa",
+"Eager Blade",
+"Elisabetta Bonora",
+"Fate's Kiss",
+"Liberating Goods",
+"Maxime de Lafayette",
+"Miyato and Ota",
+"Mysta",
+"Penya",
+"Terrell Brandt",
+"The Song of Eisen",
+"Tomas E Spielen",
+"Under Cover of Night",
+"Unravel the Thread",
+"Ved'ma"
+],
+"hand": [
+"Armed and Marshaled",
+"Cesca del Rosso",
+"Corpse Speak",
+"Desideria Colomberia",
+"Devotion",
+"Don Constanzo Scarpa",
+"El Gato's Mask",
+"Fate's Kiss",
+"Giacinto",
+"Gustavo",
+"Ivy",
+"Julius Caligari",
+"Kalla and Adelheide",
+"Lucas Martinez - Damned",
+"Matushka's Shears",
+"Maxime de Lafayette",
+"Meeting of the Minds",
+"No Mercy",
+"Opulence",
+"Otto Streit",
+"Path to Poluchatel",
+"Plans within Plans",
+"Premonition",
+"Research",
+"Sanjay",
+"Smuggled Item",
+"Terrell Brandt",
+"The Red Scepter",
+"Unyielding Loyalty",
+"Ved'ma",
+"Vissenta Scarpa",
+"Vittoria Anselmo",
+"Yevgeni",
+"\u00cd\u00f1igo Rocoso"
+],
+"available": [
+"Arson",
+"Carnaval",
+"Cats in Every Corner",
+"Cirilo Naucriparos",
+"Filling the Ranks",
+"Follow the Thread",
+"Hans Offenheim",
+"Silver Tongue",
+"Smuggled Item",
+"Smuggling Run",
+"Syrneth Compass",
+"Temnota",
+"The Song of Eisen",
+"Through Thick and Thin"
+],
+"deck": [
+"Benci Bommarito",
+"Broken-time",
+"Cesca del Rosso",
+"Decipher the Strands",
+"Devil Jonah's Bones",
+"Devotion",
+"Don Constanzo Scarpa",
+"Elisabetta Bonora",
+"Gustavo",
+"Insightful",
+"Kalla and Adelheide",
+"Lorenzo de Zepeda",
+"Matushka's Sight",
+"Miyato and Ota",
+"Monet Dant\u00e8s",
+"No Rest for the Wicked",
+"Otto Streit",
+"Path to Poluchatel",
+"Plans within Plans",
+"Sarafina",
+"Syrneth Puzzle Box"
+],
+"city deck": [
+"Cats in Every Corner",
+"Kaj Kousei",
+"Kaspar Dietrich",
+"Kaspar's Occupation",
+"Let's Haggle",
+"Penya",
+"Penya Shows the Way",
+"The Song of Eisen",
+"Yevgeni"
+],
+"top card": [
+"Cesca del Rosso",
+"Lorenzo de Zepeda",
+"Penya",
+"Sarafina"
+],
+"approach deck": [
+"Chance Meeting",
+"Crystal Eye",
+"Lucas Martinez - Damned",
+"Manipulative",
+"Object of Wonder",
+"R\u00e9putation M\u00e9rit\u00e9e"
+],
+"dueling line": [
+"Concealed Flintlock",
+"Elena Agnelli",
+"Glorious",
+"I'm Done with You",
+"Improvised Weapon",
+"Kaspar Dietrich",
+"Raven",
+"Severing Arc",
+"Terrell Brandt",
+"Torvo Espada",
+"Unfortunate",
+"Valroux Exemplar",
+"Victorious"
+],
+"bottom": [
+"Devil Jonah's Bones"
+],
+"out of play": [
+"Lucas Martinez - Doomed"
+]
+},
+"role": {
+"controller": [
+"\"Prima\" Rosa",
+"A Fine Addition...",
+"Astute",
+"Courageous",
+"Giacinto",
+"Julius Caligari",
+"Kaptain Kristian",
+"Manipulative",
+"Matushka's Shears",
+"Sanjay"
+],
+"opposing": [
+"A Costly Accord",
+"A Fine Addition...",
+"Adelheide Schmidt",
+"Aja",
+"Amour",
+"Andriana Dondolo",
+"Angeline D\u00e8mone",
+"Armed and Marshaled",
+"Arrogant",
+"Astute",
+"Axelle Hubert",
+"Battle of Wits",
+"Blood Money",
+"Cavalier Hat",
+"Celerity",
+"Censure",
+"Cesca del Rosso",
+"Commanding",
+"Cornered",
+"Courageous",
+"Daniella Dietrich",
+"Danilo Danini",
+"Defending Honor",
+"Depose",
+"Don Constanzo Scarpa",
+"Eko Sorridi",
+"Explosive Ultimatum",
+"Fate's Burden",
+"Fate's Kiss",
+"Fate's Silence",
+"Gallant Deeds",
+"Giacinto",
+"Guild Triskelion",
+"Hans Offenheim",
+"Honorable",
+"Horatio Lockwood",
+"Iron and Velvet",
+"Julius Caligari",
+"Justice Served Cold",
+"Kaiser Schnurrbart",
+"Kaj Kousei",
+"Kalla and Adelheide",
+"Last Word",
+"Legendary Reputation",
+"Leverage",
+"Makepeace Botwighte",
+"Marooned",
+"Matushka's Shears",
+"Millstone Rhud",
+"Move Along",
+"Mysta",
+"No More Words!",
+"No Steel, No Surrender",
+"Noble Sacrifice",
+"Paid Off",
+"Plans within Plans",
+"Point of Order",
+"Polished Flintlock",
+"Press the Advantage",
+"Pull the Strand",
+"Rattle the Rigging",
+"Raven",
+"Relentless",
+"Rosine Friese",
+"Rumours of the Crimson Roger",
+"Sabotage",
+"Sanjay",
+"Servo Scarpa",
+"Shackles ",
+"Shield Rite",
+"Sibella Scarpa",
+"Sir Jack Harding",
+"Smuggling Run",
+"Soline el Gato",
+"Solvente Universal",
+"Stand Your Ground",
+"Sworn Swords",
+"Tea and Cakes",
+"The Pressure is On",
+"Torvo Espada",
+"Unsanctioned Duel",
+"Veronica's Guile",
+"Wayland Greywall",
+"When Least Expected ",
+"Wilhelm D\u00fcnst",
+"Wrath of the Don",
+"Yield",
+"You're Embarrassing Yourself",
+"\u00c9p\u00e9e Sanglante"
+],
+"your": [
+"A Fine Addition...",
+"A Heroic End",
+"Adaptable",
+"Adrift in the Wind",
+"Aim\u00e9e Barrere",
+"Altruistic",
+"Ambitious",
+"Amour",
+"Andare de Castillo",
+"Answering the Call",
+"Appealing to the People",
+"Armed and Marshaled",
+"Arrogant",
+"Arson",
+"Assassin's Garb",
+"Axelle Hubert",
+"Bastien Girard",
+"Battle of Wits",
+"Benci Bommarito",
+"Bernoulli's Approach",
+"Bleed Out",
+"Blood Like Winter",
+"Blood Mark",
+"Blood Money",
+"Bloody Entrance",
+"Boon",
+"Bravado",
+"Bravos",
+"Broken-time",
+"Burn like Mice",
+"Cats in Every Corner",
+"Cavalier Hat",
+"Celerity",
+"Censure",
+"Cesca del Rosso",
+"Ciphered Tome",
+"Cirilo Naucriparos",
+"Comforting",
+"Concealed Flintlock",
+"Contempt and Hatred",
+"Cornered",
+"Corpse Speak",
+"Courageous",
+"Crabs in a Bucket",
+"Crash the Party",
+"Cross of the Martyrs",
+"Curious",
+"Curry Favor",
+"Dame of Swords",
+"Damya Kahina",
+"Daniella Dietrich",
+"Danilo Danini",
+"Deal with the Devil",
+"Defending Honor",
+"Denounced, Disgraced",
+"Depose",
+"Desideria Colomberia",
+"Devotion",
+"Diplomatic Envoy",
+"Diplomatic Immunity",
+"Disarm",
+"Divine Discipline",
+"Don Constanzo Scarpa",
+"Drachenblut",
+"Early Morning Arrangements",
+"El Gato's Mask",
+"Fate's Kiss",
+"Fight Through the Pain",
+"Filling the Ranks",
+"Follow the Thread",
+"For the Family",
+"Forged for Battle",
+"Fraternit\u00e9",
+"Friends at Court",
+"Gallant Deeds",
+"Glorious",
+"Gold or Steel",
+"Grand Merchant Anghos",
+"Grandfather's Hammer",
+"Greed",
+"Gustavo",
+"Henri Michelet",
+"Heroic Intervention",
+"Hexenjagd",
+"Hidden Corridors",
+"Honorable",
+"Hop on Board",
+"Hour of Blood",
+"I'm Done with You",
+"Improvised Weapon",
+"Indomitable Will",
+"Insightful",
+"Iron Reply",
+"Iron and Velvet",
+"Ivy",
+"Jak-Sen",
+"Jean Urbain",
+"Justice Served Cold",
+"J\u00e4gerarmbrust",
+"Kaj Kousei",
+"Kalla Forsberg",
+"Kalla and Adelheide",
+"Kaspar's Occupation",
+"Knives Out",
+"La Voix des Sans Voix",
+"Last Word",
+"Leather Spaulders",
+"Legendary Reputation",
+"Let's Haggle",
+"Leverage",
+"Liberating Goods",
+"Lodestone",
+"Lord Stranahan III",
+"Loyal",
+"Lucas Martinez - Damned",
+"Main Gauche",
+"Marooned",
+"Mastercrafted Rapier",
+"Matushka's Command",
+"Matushka's Efficiency",
+"Matushka's Shears",
+"Matushka's Sight",
+"Matushka's Song",
+"Maxime de Lafayette",
+"Maya de La Rioja",
+"Meeting of the Minds",
+"Midnight Shipment",
+"Miyato and Ota",
+"Monet Dant\u00e8s",
+"Mourad",
+"Move Along",
+"My Fight, Alone",
+"Mysta",
+"No Mercy",
+"No More Words!",
+"No Rest for the Wicked",
+"No Steel, No Surrender",
+"Noble Sacrifice",
+"Not Today",
+"Oath of Vengeance",
+"Object of Wonder",
+"Odette Dubois d'Arrent",
+"Opulence",
+"Otto Streit",
+"Overzealous",
+"Pack Tactics",
+"Paid Off",
+"Panacea",
+"Passionate",
+"Path to Poluchatel",
+"Penya",
+"Penya Shows the Way",
+"Plans within Plans",
+"Point of Opportunity",
+"Point of Order",
+"Pompon",
+"Port\u00e9 Travel",
+"Precision",
+"Predatory Pursuit",
+"Premonition",
+"Press the Advantage",
+"Provoking the Pack",
+"Pull",
+"Pull the Strand",
+"Quick Reflexes",
+"Rapsodia",
+"Rattle the Rigging",
+"Razrushitel",
+"Regroup",
+"Relentless",
+"Research",
+"Robbery",
+"Rough 'em Up",
+"R\u00e9putation M\u00e9rit\u00e9e",
+"Sanjay",
+"Sea Legs",
+"Second Wind",
+"Seek Each Devil",
+"Servo Scarpa",
+"Severing Arc",
+"Shackles ",
+"Shield Rite",
+"Shifting Blame",
+"Siesta",
+"Silver Tongue",
+"Siren's Scream",
+"Smuggled Item",
+"Smuggling Run",
+"Soline el Gato",
+"Solomonia Saboruvya",
+"Stand Your Ground",
+"Strength of Ten",
+"Strong Hands",
+"Stubborn",
+"Sturdy Shield",
+"Subtle ",
+"Suffer Not the Wicked",
+"Sworn Swords",
+"Syrneth Puzzle Box",
+"Tabard of the Fallen Musketeer",
+"Takama Siad",
+"Tea and Cakes",
+"Terrell Brandt",
+"The Boar's Guile",
+"The Great Game",
+"The Pressure is On",
+"The Red Scepter",
+"The Song of Eisen",
+"Through Thick and Thin",
+"Tip the Scales",
+"Tomas E Spielen",
+"Torres Cloak",
+"Trial of Faith",
+"Twist of the Arcana",
+"Under Cover of Night",
+"Unfortunate",
+"Unravel the Thread",
+"Unsanctioned Duel",
+"Unsavory Salve",
+"Until Morale Improves",
+"Unyielding Loyalty",
+"Ussuran Intrigue",
+"Uwe Zimmerman",
+"Valiant Spirit",
+"Valroux Exemplar",
+"Vantage Point",
+"Ved'ma",
+"Veronica's Guile",
+"Victorious",
+"Vissenta Scarpa",
+"Vittoria Anselmo",
+"Voice of the Gods",
+"Well Equipped",
+"When Least Expected ",
+"Wily",
+"Wrath of the Don",
+"Yepikhodov Yepikvidich",
+"Yevgeni",
+"Yield",
+"\u00c9p\u00e9e Sanglante",
+"\u00c9ventail",
+"\u00cd\u00f1igo Rocoso"
+],
+"adversary": [
+"A Heroic End",
+"Aja",
+"Angeline Demone",
+"Arrogant",
+"Assassin's Garb",
+"Axelle Hubert",
+"Bastien Girard",
+"Bernoulli's Approach",
+"Bravado",
+"Burnished Cuirass",
+"Comforting",
+"Concealed Flintlock",
+"Croc de Lion",
+"Disarm",
+"El Gato's Mask",
+"Elena Agnelli",
+"Follow the Thread",
+"Friends at Court",
+"Gallegos Blade",
+"Glorious",
+"Gold or Steel",
+"Grand Merchant Anghos",
+"Gutter Full of Roses",
+"Harpoon",
+"Hexenjagd",
+"Horatio Lockwood",
+"I Know that Trick!",
+"Iago Carlos de Soldano",
+"Insightful",
+"Iron Reply",
+"It's Personal",
+"Justice Served Cold",
+"J\u00e4gerarmbrust",
+"Kaspar Dietrich",
+"Kaspar's Panzerhand",
+"Last Word",
+"Let the Sword Decide",
+"Life in the Canals",
+"Lorenzo de Zepeda",
+"Maryam Benu Pleroma",
+"Master of Valroux Style",
+"Maya de La Rioja",
+"Mireli's Revision",
+"Murder",
+"Mysta",
+"Nothing Personal",
+"Oath of Vengeance",
+"Panzerhand",
+"Passionate",
+"Philip Hase",
+"Press the Advantage",
+"Proper Drama",
+"Raise the Stakes",
+"Rat\u00f3n",
+"Raven",
+"Relentless",
+"Ren",
+"Robbery",
+"Sabotage",
+"Sarafina",
+"Second Wind",
+"Severing Arc",
+"Shield Rite",
+"Sir Jack Harding",
+"Solvente Universal",
+"Stand Your Ground",
+"Status Matters",
+"Suffer Not the Wicked",
+"Sunder",
+"Superstitious",
+"Syrneth Hand",
+"Taunt",
+"The Boar's Guile",
+"The Cat's Glass",
+"Tijani",
+"Tomoe Sango",
+"Torres Cloak",
+"Unfortunate",
+"Unsavory Salve",
+"Uwe Zimmerman",
+"Valeri Mikhailov",
+"Valroux Exemplar",
+"Veronica's Guile",
+"Victorious",
+"Vissenta Scarpa",
+"Wily",
+"Yevgeni",
+"You're Embarrassing Yourself",
+"\u00c9p\u00e9e Sanglante",
+"\u00cd\u00f1igo Rocoso"
+],
+"participant": [
+"A Heroic End",
+"Andare de Castillo",
+"Answering the Call",
+"Arrogant",
+"Axelle Hubert",
+"Battle of Wits",
+"Bernoulli's Approach",
+"Bravado",
+"Broken-time",
+"Collateral Damage",
+"Comforting",
+"Concealed Flintlock",
+"Curious",
+"Dame of Swords",
+"Disarm",
+"Divine Discipline",
+"Drachenblut",
+"Edeline Trinken",
+"El Gato's Mask",
+"Fight Through the Pain",
+"Glorious",
+"Gold or Steel",
+"Hexenjagd",
+"Hidden Corridors",
+"Hop on Board",
+"Improvised Weapon",
+"Insightful",
+"Iron Reply",
+"Iron and Velvet",
+"It's Personal",
+"Ivy",
+"J\u00e4gerarmbrust",
+"Kaspar's Panzerhand",
+"Last Word",
+"Main Gauche",
+"Matushka's Song",
+"Mireli Sabre",
+"Not Today",
+"Overzealous",
+"Panacea",
+"Panzerhand",
+"Port\u00e9 Travel",
+"Quick Reflexes",
+"Regroup",
+"Relentless",
+"Robbery",
+"Second Wind",
+"Shield Rite",
+"Stand Your Ground",
+"Strength of Ten",
+"Sworn Swords",
+"Torres Cloak",
+"Valiant Spirit",
+"Valroux Exemplar",
+"Well Equipped",
+"Wily",
+"\u00c9p\u00e9e Sanglante"
+],
+"opponent": [
+"A Shared Interest",
+"Ambitious",
+"Astrid de Martinez",
+"Confusion",
+"Crash the Party",
+"Cross of the Martyrs",
+"Crystal Eye",
+"Curious",
+"Curry Favor",
+"Ekaterina Ilyanava",
+"Explosive Ultimatum",
+"Guill\u00e9n de Murrieta",
+"Honorable",
+"Leverage",
+"Loyal",
+"Motion to Delay",
+"Parley Gone Wrong",
+"Patricia Moustakas",
+"Pavel Ivanov",
+"Premonition",
+"Rattle the Rigging",
+"Research",
+"Rumours of the Crimson Roger",
+"Sanjay",
+"Shifting Blame",
+"Shifting Tides",
+"Smuggling Run",
+"Tea and Cakes",
+"The Cat's Embargo",
+"Vantage Point",
+"Vittoria Anselmo"
+],
+"first player": [
+"Adaptable",
+"Carnaval",
+"Lorenzo de Zepeda",
+"Maya de La Rioja",
+"Patricia Moustakas"
+],
+"performer": [
+"Adaptable",
+"Adrift in the Wind",
+"Altruistic",
+"Ambitious",
+"Amour",
+"Appealing to the People",
+"Armed and Marshaled",
+"Arrogant",
+"Arson",
+"Battle of Wits",
+"Blood Like Winter",
+"Blood Mark",
+"Blood Money",
+"Bloody Entrance",
+"Boon",
+"Bravos",
+"Burn like Mice",
+"Captain's Coat",
+"Carnaval",
+"Castillian Caper",
+"Cats in Every Corner",
+"Cavalier Hat",
+"Celerity",
+"Censure",
+"Ciphered Tome",
+"Claude de la Roche",
+"Contempt and Hatred",
+"Cornered",
+"Corpse Speak",
+"Courageous",
+"Crabs in a Bucket",
+"Crash the Party",
+"Cross of the Martyrs",
+"Curious",
+"Curry Favor",
+"Dark Gift",
+"Deal with the Devil",
+"Denounced, Disgraced",
+"Depose",
+"Diplomatic Immunity",
+"Divine Discipline",
+"Filling the Ranks",
+"Follow the Thread",
+"For the Family",
+"Friends at Court",
+"Gallant Deeds",
+"Greed",
+"Guild Triskelion",
+"Heroic Intervention",
+"Hexenjagd",
+"Honorable",
+"Hour of Blood",
+"Inauguration Day",
+"Indomitable Will",
+"Iron and Velvet",
+"Justice Served Cold",
+"Knives Out",
+"La Voix des Sans Voix",
+"Last Word",
+"Legendary Reputation",
+"Let's Haggle",
+"Liberating Goods",
+"Lodestone",
+"Marooned",
+"Matushka's Command",
+"Matushka's Efficiency",
+"Matushka's Sight",
+"Matushka's Song",
+"Meeting of the Minds",
+"Midnight Shipment",
+"Move Along",
+"My Fight, Alone",
+"No More Words!",
+"No Steel, No Surrender",
+"Paid Off",
+"Panacea",
+"Passionate",
+"Path to Poluchatel",
+"Point of Opportunity",
+"Point of Order",
+"Port\u00e9 Travel",
+"Predatory Pursuit",
+"Premonition",
+"Press the Advantage",
+"Provoking the Pack",
+"Pull",
+"Pull the Strand",
+"Rapsodia",
+"Rattle the Rigging",
+"Razrushitel",
+"Regroup",
+"Rumours of the Crimson Roger",
+"R\u00e9putation M\u00e9rit\u00e9e",
+"Second Wind",
+"Seek Each Devil",
+"Shackles ",
+"Shield Rite",
+"Siesta",
+"Silver Tongue",
+"Siren's Scream",
+"Smuggling Run",
+"Stand Your Ground",
+"Strong Hands",
+"Subtle ",
+"Sworn Swords",
+"Syrneth Hand",
+"Tabard of the Fallen Musketeer",
+"Taunt",
+"Tea and Cakes",
+"The Pressure is On",
+"Tijani",
+"Tip the Scales",
+"Trial of Faith",
+"Twist of the Arcana",
+"Under Cover of Night",
+"Unravel the Thread",
+"Unsanctioned Duel",
+"Until Morale Improves",
+"Ussuran Intrigue",
+"Valiant Spirit",
+"Vantage Point",
+"Veronica's Guile",
+"Voice of the Gods",
+"Well Equipped",
+"When Least Expected ",
+"Wrath of the Don",
+"Yield",
+"\u00c9p\u00e9e Sanglante"
+],
+"opponent's": [
+"Aim\u00e9e Barrere",
+"Altruistic",
+"Blood Like Winter",
+"Crash the Party",
+"Crystal Eye",
+"Decipher the Strands",
+"Desideria Colomberia",
+"Henri Michelet",
+"Improvising",
+"Jak-Sen",
+"Leather Spaulders",
+"Liberating Goods",
+"Penya",
+"Quick Reflexes",
+"Robbery",
+"Shield Rite",
+"Silver Spine"
+],
+"you control": [
+"Aldo Bussotti",
+"Ambitious",
+"Angeline D\u00e8mone",
+"Appealing to the People",
+"Axelle Hubert",
+"Decipher the Strands",
+"Denounced, Disgraced",
+"Depose",
+"Devotion",
+"Diplomatic Immunity",
+"Don Constanzo Scarpa",
+"Governor's Gardens",
+"Honorable",
+"Jack Trades",
+"Jean Urbain",
+"Kaj Kousei",
+"La Voix des Sans Voix",
+"Loyal",
+"L\u00e9ontine Giroux",
+"Manipulative",
+"Matushka's Efficiency",
+"Matushka's Song",
+"Meeting of the Minds",
+"Monet Dant\u00e8s",
+"Mourad",
+"My Fight, Alone",
+"No Rest for the Wicked",
+"Ole's Inn",
+"Pavel Ivanov",
+"Penya Shows the Way",
+"Philip Hase",
+"Plans within Plans",
+"Port\u00e9 Travel",
+"Proper Study",
+"Provoking the Pack",
+"Sarafina",
+"Schwester Ise",
+"Stratege",
+"Tending the Wounded",
+"The Pressure is On"
+],
+"enemy": [
+"Andriana Dondolo",
+"Blood Money",
+"Defending Honor",
+"Follow the Thread",
+"Horatio Lockwood",
+"Kaptain Kristian",
+"Nazem ibn Umur",
+"Predatory Pursuit",
+"Rat\u00f3n",
+"Razrushitel",
+"Schwester Ise",
+"Seek Each Devil",
+"Taunt",
+"The Boar's Guile",
+"The Pressure is On",
+"Valeri Mikhailov",
+"Vladislav Novikoff"
+],
+"each player": [
+"Burn like Mice",
+"Chance Meeting",
+"Crabs in a Bucket",
+"Denounced, Disgraced",
+"Equal Claim",
+"Festival of Fools",
+"Inspire Generosity",
+"Let Bygones Be Bygones",
+"Siren's Scream",
+"Trial of Faith"
+],
+"target player": [
+"Crabs in a Bucket",
+"Elisabetta Bonora"
+],
+"performing character": [
+"Hidden Corridors",
+"The Great Game"
+],
+"challenged": [
+"Mourad",
+"Odette Dubois d'Arrent",
+"Solomonia Saboruvya",
+"Stiletto"
+],
+"challenger": [
+"Relentless",
+"Stiletto"
+]
+},
+"quantifier": {
+"each renown": [
+"Aldo Bussotti",
+"Oath of Vengeance"
+],
+"another sorcerer": [
+"Angeline D\u00e8mone"
+],
+"all wounds": [
+"Answering the Call"
+],
+"another of": [
+"Blood Mark",
+"Penya"
+],
+"each character": [
+"Burn like Mice",
+"Edeline Trinken"
+],
+"each player": [
+"Chance Meeting",
+"Crabs in a Bucket",
+"Equal Claim",
+"Festival of Fools",
+"Inspire Generosity"
+],
+"another location": [
+"Ciphered Tome"
+],
+"another renown": [
+"Contempt and Hatred",
+"Urraca de Murrieta"
+],
+"all mercenaries": [
+"Contempt and Hatred"
+],
+"any character": [
+"Cornered"
+],
+"each opponent": [
+"Curry Favor"
+],
+"another character": [
+"Danilo Danini",
+"Denounced, Disgraced",
+"La Voix des Sans Voix",
+"Matushka's Song",
+"Odette Dubois d'Arrent",
+"Schwester Ise"
+],
+"each strega": [
+"Decipher the Strands"
+],
+"each diplomat": [
+"Diplomatic Immunity"
+],
+"all characters": [
+"Divine Discipline"
+],
+"each participant": [
+"Drachenblut",
+"Iron and Velvet"
+],
+"all non- leader characters": [
+"Duckfoot Pistol"
+],
+"each sorcery": [
+"Elena Agnelli"
+],
+"any subsequent duel": [
+"Fraternit\u00e9"
+],
+"any location": [
+"Hour of Blood",
+"Maya de La Rioja",
+"Parley Gone Wrong"
+],
+"each other card": [
+"I'm Done with You",
+"Valroux Exemplar"
+],
+"any of those cards": [
+"Insightful"
+],
+"each location": [
+"Inspire Generosity"
+],
+"another musketeer": [
+"Jean Urbain"
+],
+"any of the revealed cards": [
+"Julius Caligari"
+],
+"any location and destroy target": [
+"Kalla and Adelheide"
+],
+"all players": [
+"Kaptain Kristian"
+],
+"any non-leader character": [
+"Legion's Caress"
+],
+"each player must choose": [
+"Let Bygones Be Bygones"
+],
+"all engaged characters": [
+"Matushka's Command"
+],
+"any other": [
+"Matushka's Efficiency"
+],
+"any number of them up": [
+"Matushka's Sight"
+],
+"each of": [
+"Meeting of the Minds",
+"Noble Sacrifice",
+"Rough 'em Up",
+"Servo Scarpa"
+],
+"each engaged enemy character": [
+"Nazem ibn Umur"
+],
+"each merchant": [
+"No Rest for the Wicked"
+],
+"each opposing character": [
+"Noble Sacrifice"
+],
+"any number of": [
+"Pack Tactics"
+],
+"all costs": [
+"Robbery"
+],
+"all engaged": [
+"Sabotage"
+],
+"each of their": [
+"Sabotage",
+"Severing Arc"
+],
+"each other player": [
+"Seek Each Devil"
+],
+"all city cards": [
+"Shifting Tides"
+],
+"all renown": [
+"Shifting Tides"
+],
+"each opponent adds a renown": [
+"Shifting Tides"
+],
+"each player spends a renown": [
+"Siren's Scream"
+],
+"any and replace the rest": [
+"Syrneth Puzzle Box"
+],
+"each wound": [
+"Trial of Faith"
+],
+"all threat": [
+"Turais Dall",
+"Wily"
+],
+"each discard pile": [
+"Under Cover of Night"
+],
+"any amount of renown": [
+"Ussuran Intrigue"
+]
+},
+"comparison": {
+"equal or greater {com} and {inf} than the adversary": [
+"Angeline Demone"
+],
+"equal or lower {inf}": [
+"Arrogant",
+"Rosine Friese",
+"Tea and Cakes"
+],
+"tied": [
+"Contempt and Hatred",
+"Kaspar's Occupation",
+"R\u00e9putation M\u00e9rit\u00e9e",
+"Soline el Gato",
+"Tabard of the Fallen Musketeer",
+"Ussuran Intrigue"
+],
+"the most renown draws a card": [
+"Crabs in a Bucket"
+],
+"the fewest renown": [
+"Explosive Ultimatum",
+"Filling the Ranks"
+],
+"the fewest characters": [
+"Filling the Ranks"
+],
+"equal or greater {inf} than the adversary": [
+"Glorious"
+],
+"the least renown draws a card": [
+"Inspire Generosity"
+],
+"the fewest characters draws a card": [
+"Inspire Generosity"
+],
+"equal or greater {com} than the adversary": [
+"Iron Reply"
+],
+"equal or less {inf}": [
+"Makepeace Botwighte"
+],
+"n or less": [
+"Objection!"
+]
+}
+}

@@ -1,3 +1,12 @@
 node_modules
 dist
-data
+Claude outputs/
+scripts/survey/survey.json
+scripts/survey/summary.json
+__pycache__/
+scripts/survey/pieces.json
+saves/
+.DS_Store
+backups/
+# data/cards.json IS committed: a fallback if SailsDB is down at build time
+.env

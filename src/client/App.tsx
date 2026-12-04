@@ -19,7 +19,9 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [connected, setConnected] = useState(socket.connected);
   const [source, setSource] = useState('');
+  const [tutorial, setTutorial] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [seats, setSeats] = useState<{ active: string; seats: { id: string; name: string }[] } | null>(null);
 
   useEffect(() => {
     const handlers: Record<string, (...args: any[]) => void> = {
@@ -28,13 +30,16 @@ export function App() {
       'lobby:list': setLobby,
       'lobby:decks': setDecks,
       'lobby:source': setSource,
+      'lobby:tutorial': setTutorial,
       'lobby:status': setStatus,
       'game:state': setGame,
-      'game:left': () => setGame(null),
+      'game:left': () => { setGame(null); setSeats(null); },
+      'game:seats': setSeats,
       'error:message': (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); },
     };
     for (const [ev, fn] of Object.entries(handlers)) socket.on(ev, fn);
-    if (socket.connected) socket.emit('hello'); // already connected before we started listening
+    // Already connected before we started listening: the 'connect' event was missed, so do its job here.
+    if (socket.connected) { setConnected(true); socket.emit('hello'); }
     return () => { for (const [ev, fn] of Object.entries(handlers)) socket.off(ev, fn); };
   }, []);
 
@@ -44,9 +49,11 @@ export function App() {
     <>
       {!connected && <div className="banner">Connecting to server…</div>}
       {game ? (
-        <Board game={game} send={send} onLeave={() => socket.emit('game:leave')} />
+        <Board game={game} send={send} onLeave={() => socket.emit('game:leave')}
+          onSpectatorChat={(text) => socket.emit('game:chat', game.id, text)}
+          seats={seats && seats.seats.length > 1 ? seats.seats : null} onSwitchSeat={() => socket.emit('game:switchSeat', game.id)} />
       ) : (
-        <Lobby games={lobby} decks={decks} source={source} status={status} />
+        <Lobby games={lobby} decks={decks} source={source} status={status} tutorial={tutorial} />
       )}
       {toast && <div className="toast">{toast}</div>}
     </>

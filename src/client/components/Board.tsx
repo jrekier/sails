@@ -19,79 +19,143 @@
 //  • Otherwise tapping a card opens its menu: the RULES actions the
 //    server allows (game.actions), then manual tools.
 // ─────────────────────────────────────────────────────────────
-import { useEffect, useRef, useState } from 'react';
-import { Card, RulesText, Stats } from './Card.tsx';
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { Card, Preview, RulesText, Stats } from './Card.tsx';
+import { DuelArena } from './Duel.tsx';
+import { Coach } from './Coach.tsx';
 import {
-  LOCATIONS, PHASES, type AvailableAction, type CardView, type GameAction, type GameView, type LocationView,
+  LOCATIONS, PHASES, type AvailableAction, type CardView, type GameAction, type GameView, type LocationId, type LocationView,
   type PlayerView, type StatName, type ZoneRef,
 } from '../../shared/types.ts';
 
 type Send = (a: GameAction) => void;
 type Where = 'hand' | 'approach' | 'inPlay' | 'pile' | 'city';
-interface Selected { card: CardView; where: Where }
-type Tap = (w: Where) => (c: CardView) => void;
-type CardProps = (c: CardView) => { selectable: boolean; picked: boolean; active: boolean };
+interface Selected { card: CardView; where: Where; x: number; y: number }
+type Tap = (w: Where) => (c: CardView, e?: MouseEvent) => void;
+type CardProps = (c: CardView) => {
+  selectable: boolean; picked: boolean; active: boolean; onHover: (c: CardView | null) => void; draggable: boolean; threat?: number;
+  onTapAttachment: (a: CardView, e: MouseEvent) => void; attachmentProps: (a: CardView) => { selectable: boolean; picked: boolean };
+};
+/** Drop-target props for a place you can drag a character to. */
+type Dnd = (to: LocationId | 'home') => { onDragOver: (e: DragEvent) => void; onDragLeave: () => void; onDrop: (e: DragEvent) => void; 'data-drop'?: string };
+
+// Mouse users get hover previews and small popover menus; touch screens get full sheets.
+const canHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 const PHASE_LABEL: Record<string, string> = {
   setup: 'Waiting for an opponent', dawn: 'Dawn', planning: 'Planning', highDrama: 'High Drama',
   plunder: 'Plunder', dusk: 'Dusk', finished: 'Game over',
 };
 
-export function Board({ game, send, onLeave }: { game: GameView; send: Send; onLeave: () => void }) {
+export function Board({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat }: {
+  game: GameView; send: Send; onLeave: () => void;
+  seats: { id: string; name: string }[] | null; onSwitchSeat: () => void;
+  onSpectatorChat: (text: string) => void;
+}) {
+  // Spectators (game.you === null) choose whose side of the table is at the bottom.
+  const [pov, setPov] = useState<string | null>(null);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [pile, setPile] = useState<{ title: string; cards: CardView[] } | null>(null);
   const [showLog, setShowLog] = useState(false);
   const [approachOpen, setApproachOpen] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
+  const [hover, setHover] = useState<CardView | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [arenaHidden, setArenaHidden] = useState(false);
+  // A new duel always opens the arena.
+  const duelKey = game.duel ? `${game.duel.challenger}-${game.duel.target}` : null;
+  useEffect(() => setArenaHidden(false), [duelKey]);
 
-  const me = game.players.find((p) => p.id === game.you) ?? game.players[0];
+  const me = game.players.find((p) => p.id === (game.you ?? pov)) ?? game.players[0];
   const opp = game.players.find((p) => p !== me);
   const selectable = new Set(game.prompt?.select?.uuids ?? []);
 
   // A new prompt clears the selection; if it wants Approach cards, open that drawer.
+  // The drawer closes again once that question is answered, even if no new question follows
+  // (after Planning comes High Drama, with no prompt, and the open drawer would hide your Home).
+  const drawerAuto = useRef(false);
   useEffect(() => {
     setPicks([]);
     const wantsApproach = me?.zones.approachDeck.some((c) => selectable.has(c.uuid));
-    if (wantsApproach) setApproachOpen(true);
-    else if (game.prompt) setApproachOpen(false);
+    if (wantsApproach) { setApproachOpen(true); drawerAuto.current = true; }
+    else if (game.prompt || drawerAuto.current) { setApproachOpen(false); drawerAuto.current = false; }
   }, [game.prompt?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tap: Tap = (where) => (card) => {
-    if (selectable.has(card.uuid)) {
-      const max = game.prompt!.select!.max;
-      setPicks((cur) => cur.includes(card.uuid) ? cur.filter((u) => u !== card.uuid)
-        : max === 1 ? [card.uuid] : cur.length < max ? [...cur, card.uuid] : cur);
-      return;
-    }
-    setPile(null);
-    setSelected({ card, where });
+  /** Pick or unpick a card the prompt asks for (up to its maximum; with a maximum of 1, a new pick replaces the old). */
+  const togglePick = (uuid: string) => {
+    const max = game.prompt?.select?.max ?? 1;
+    setPicks((cur) => cur.includes(uuid) ? cur.filter((u) => u !== uuid)
+      : max === 1 ? [uuid] : cur.length < max ? [...cur, uuid] : cur);
   };
-  const cardProps: CardProps = (c) => ({ selectable: selectable.has(c.uuid), picked: picks.includes(c.uuid), active: game.duel?.active === c.uuid });
+  // Card choices that aren't about the table (cards shown just for this choice, or a long list of options)
+  // open in an overlay over the table. "Show table" tucks it away to look at the board, then come back.
+  const p = game.prompt;
+  const isChoice = !!p && !p.buttons.some((b) => b.id === 'riposte+') && (!!p.reveal?.length || p.buttons.length > 6);
+  const [choiceHidden, setChoiceHidden] = useState(false);
+  useEffect(() => setChoiceHidden(false), [p?.id]);
+
+  const tap: Tap = (where) => (card, e) => {
+    if (selectable.has(card.uuid)) { togglePick(card.uuid); return; }
+    setPile(null);
+    setHover(null);
+    setSelected({ card, where, x: e?.clientX ?? 0, y: e?.clientY ?? 0 });
+  };
+  /** Legal Move actions for a card: dragging is just a shortcut to these. */
+  const movesFor = (uuid: string) => game.actions.filter((a) => a.action.kind === 'move' && a.action.performer === uuid && !a.disabled);
+  const cardProps: CardProps = (c) => ({
+    selectable: selectable.has(c.uuid), picked: picks.includes(c.uuid), active: game.duel?.active === c.uuid,
+    onHover: canHover ? setHover : () => {}, draggable: canHover && movesFor(c.uuid).length > 0,
+    threat: game.duel && c.uuid in game.duel.pools ? game.duel.pools[c.uuid] : undefined,
+    onTapAttachment: (a, e) => tap('inPlay')(a, e),
+    attachmentProps: (a) => ({ selectable: selectable.has(a.uuid), picked: picks.includes(a.uuid) }),
+  });
+  const dnd: Dnd = (to) => ({
+    'data-drop': dropTarget === to ? 'over' : undefined,
+    onDragOver: (e) => { e.preventDefault(); if (dropTarget !== to) setDropTarget(to); },
+    onDragLeave: () => setDropTarget(null),
+    onDrop: (e) => {
+      e.preventDefault(); setDropTarget(null);
+      const uuid = e.dataTransfer.getData('text/card');
+      const move = movesFor(uuid).find((a) => a.action.kind === 'move' && a.action.to === to);
+      if (move) send({ type: 'act', action: move.action });
+    },
+  });
 
   if (!me) return <div className="lobby"><p>Loading…</p></div>;
 
   return (
     <div className="table-root">
-      <Sidebar game={game} me={me} opp={opp} send={send} onLeave={onLeave} onLog={() => setShowLog((v) => !v)} />
+      <Sidebar game={game} me={me} opp={opp} send={send} onLeave={onLeave} onLog={() => setShowLog((v) => !v)}
+        onFlip={game.you === null && opp ? () => setPov(opp.id) : null}
+        seats={seats} onSwitchSeat={onSwitchSeat} />
 
       <main className="felt">
         {opp ? (
-          <Mat p={opp} game={game} mine={false} tap={tap} cardProps={cardProps} onPile={setPile} />
+          <Mat p={opp} game={game} mine={false} tap={tap} cardProps={cardProps} onPile={setPile} dnd={dnd} />
         ) : (
           <div className="mat empty-mat">Waiting for an opponent to join…<small>Table {game.id}</small></div>
         )}
 
+        {game.duel && !arenaHidden && <DuelArena game={game} onHover={canHover ? setHover : () => {}} onMinimize={() => setArenaHidden(true)} />}
+
         <section className="city-line">
           <Slot label="City Deck" count={game.cityDeck.length} back />
           {game.locations.map((loc) => (
-            <LocationMat key={loc.id} loc={loc} game={game} me={me} opp={opp} tap={tap} cardProps={cardProps} send={send} />
+            <LocationMat key={loc.id} loc={loc} game={game} me={me} opp={opp} tap={tap} cardProps={cardProps} send={send} dnd={dnd} />
           ))}
           <Slot label="City Discard" count={game.cityDiscard.length} top={game.cityDiscard[game.cityDiscard.length - 1]}
             onClick={() => setPile({ title: 'City discard', cards: game.cityDiscard })} />
         </section>
 
-        <Mat p={me} game={game} mine={game.you === me.id} tap={tap} cardProps={cardProps} onPile={setPile}
+        <Mat p={me} game={game} mine={game.you === me.id} tap={tap} cardProps={cardProps} onPile={setPile} dnd={dnd}
           onApproach={() => setApproachOpen((v) => !v)} />
+
+        {isChoice && p && (choiceHidden ? (
+          <button className="choice-pill" onClick={() => setChoiceHidden(false)}>⤴ Back to your choice: {p.title}</button>
+        ) : (
+          <ChoiceOverlay p={p} picks={picks} toggle={togglePick} send={send} onHover={canHover ? setHover : () => {}}
+            onHide={() => setChoiceHidden(true)} />
+        ))}
 
         {game.you === me.id && (
           <>
@@ -102,23 +166,26 @@ export function Board({ game, send, onLeave }: { game: GameView; send: Send; onL
                   <button onClick={() => setApproachOpen(false)}>Hide</button>
                 </div>
                 <div className="drawer-cards">
-                  {me.zones.approachDeck.map((c) => <Card key={c.uuid} card={c} mine {...cardProps(c)} onClick={() => tap('approach')(c)} />)}
+                  {me.zones.approachDeck.map((c) => <Card key={c.uuid} card={c} mine {...cardProps(c)} onClick={(e) => tap('approach')(c, e)} />)}
                 </div>
               </div>
             )}
-            <div className="hand-dock">
+            <div className="hand-dock" data-tut="ui:hand">
               <div className="hand-label">Hand ({me.zones.hand.length})</div>
               <div className="hand-fan">
-                {me.zones.hand.map((c) => <Card key={c.uuid} card={c} mine {...cardProps(c)} onClick={() => tap('hand')(c)} />)}
+                {me.zones.hand.map((c) => <Card key={c.uuid} card={c} mine {...cardProps(c)} onClick={(e) => tap('hand')(c, e)} />)}
               </div>
             </div>
           </>
         )}
       </main>
 
-      <aside className={`right-col ${showLog ? 'log-open' : ''}`}>
-        <PhasePanel game={game} picks={picks} setPicks={setPicks} send={send} />
-        <Log game={game} send={send} />
+      <aside className={`right-col ${showLog ? 'log-open' : ''} ${game.tutorial ? 'with-coach' : ''}`}>
+        {game.tutorial && <Coach t={game.tutorial} send={send} />}
+        <PhasePanel game={game} picks={picks} setPicks={setPicks} send={send} onHover={canHover ? setHover : () => {}}
+          arenaHidden={arenaHidden} showArena={() => setArenaHidden(false)}
+          choice={isChoice ? { hidden: choiceHidden, show: () => setChoiceHidden(false) } : null} />
+        <Log game={game} send={send} onSpectatorChat={onSpectatorChat} />
       </aside>
 
       {pile && (
@@ -126,15 +193,18 @@ export function Board({ game, send, onLeave }: { game: GameView; send: Send; onL
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <h3>{pile.title} ({pile.cards.length})</h3>
             <div className="row wrap">{pile.cards.map((c) => (
-              <Card key={c.uuid} card={c} onClick={() => tap(c.controller === null ? 'city' : 'pile')(c)} />
+              <Card key={c.uuid} card={c} onClick={(e) => tap(c.controller === null ? 'city' : 'pile')(c, e)} />
             ))}</div>
             <button onClick={() => setPile(null)}>Close</button>
           </div>
         </div>
       )}
 
+      {hover?.def && <Preview card={hover} />}
+
       {selected && (
         <CardMenu sel={selected} mine={game.you !== null && selected.card.controller === game.you} canAct={game.you !== null}
+          manual={!game.tutorial}
           actions={game.actions.filter((a) => a.card === selected.card.uuid)}
           send={send} close={() => setSelected(null)} />
       )}
@@ -144,8 +214,9 @@ export function Board({ game, send, onLeave }: { game: GameView; send: Send; onL
 
 // ── Sidebar: player plaques + Day/phase tracker ──────────────
 
-function Sidebar({ game, me, opp, send, onLeave, onLog }: {
+function Sidebar({ game, me, opp, send, onLeave, onLog, seats, onSwitchSeat, onFlip }: {
   game: GameView; me: PlayerView; opp?: PlayerView; send: Send; onLeave: () => void; onLog: () => void;
+  seats: { id: string; name: string }[] | null; onSwitchSeat: () => void; onFlip: (() => void) | null;
 }) {
   return (
     <nav className="sidebar">
@@ -164,6 +235,16 @@ function Sidebar({ game, me, opp, send, onLeave, onLog }: {
         </div>}
       </div>
       <Plaque p={me} game={game} mine={game.you === me.id} send={send} />
+      {seats && (
+        <button className="seat-switch" onClick={onSwitchSeat} title="Hotseat: you control both sides. The view also switches by itself to whoever has to act.">
+          ⇄ Play as {seats.find((x) => x.id !== game.you)?.name}
+        </button>
+      )}
+      {game.you === null && <div className="watch-chip" title="You are watching: no hands, nothing facedown, no buttons.">👁 Watching</div>}
+      {onFlip && opp && <button className="seat-switch" onClick={onFlip}>⇄ View from {opp.name}'s side</button>}
+      {game.watchers.length > 0 && (
+        <div className="watchers" title={game.watchers.join(', ')}>👁 {game.watchers.length} watching: {game.watchers.join(', ')}</div>
+      )}
       <div className="side-buttons">
         <button className="log-toggle" onClick={onLog}>Log</button>
         <button onClick={onLeave}>Leave</button>
@@ -178,7 +259,7 @@ function Plaque({ p, game, mine, send }: { p: PlayerView; game: GameView; mine: 
   const crew = [...p.zones.home, ...game.locations.flatMap((l) => l.cards)]
     .filter((c) => c.controller === p.id && c.stats && !c.def?.keywords?.includes('Brute')).length;
   return (
-    <div className={`plaque ${mine ? 'me' : 'opp'}`}>
+    <div className={`plaque ${mine ? 'me' : 'opp'}`} data-tut={mine ? 'ui:plaque-me' : 'ui:plaque-opp'}>
       <div className="plaque-name">
         <span className={`dot ${p.connected ? 'on' : ''}`} />
         {p.name}
@@ -188,7 +269,7 @@ function Plaque({ p, game, mine, send }: { p: PlayerView; game: GameView; mine: 
       <div className="counters">
         <div className="counter renown" title="Renown (7 wins)">
           <span className="coin">★</span><b>{p.renown}</b>
-          {mine && <span className="adj">
+          {mine && !game.tutorial && <span className="adj">
             <button onClick={() => send({ type: 'renown', delta: 1 })}>+</button>
             <button onClick={() => send({ type: 'renown', delta: -1 })}>−</button>
           </span>}
@@ -202,8 +283,8 @@ function Plaque({ p, game, mine, send }: { p: PlayerView; game: GameView; mine: 
 
 // ── Player mat ────────────────────────────────────────────────
 
-function Mat({ p, game, mine, tap, cardProps, onPile, onApproach }: {
-  p: PlayerView; game: GameView; mine: boolean; tap: Tap; cardProps: CardProps;
+function Mat({ p, game, mine, tap, cardProps, onPile, onApproach, dnd }: {
+  p: PlayerView; game: GameView; mine: boolean; tap: Tap; cardProps: CardProps; dnd: Dnd;
   onPile: (x: { title: string; cards: CardView[] }) => void; onApproach?: () => void;
 }) {
   const z = p.zones;
@@ -217,16 +298,16 @@ function Mat({ p, game, mine, tap, cardProps, onPile, onApproach }: {
     </>
   );
   const home = (
-    <div className="home-area">
+    <div className="home-area" data-tut={mine ? 'ui:home-me' : 'ui:home-opp'} {...(mine ? dnd('home') : {})}>
       <div className="mat-title">{p.name}'s Home</div>
       <div className="home-cards">
-        {z.home.map((c) => <Card key={c.uuid} card={c} mine={mine} {...cardProps(c)} onClick={() => tap('inPlay')(c)} />)}
+        {z.home.map((c) => <Card key={c.uuid} card={c} mine={mine} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />)}
         {z.home.length === 0 && <span className="slot-hint">Home</span>}
       </div>
-      {z.duelingLine.length > 0 && (
+      {z.duelingLine.length > 0 && !game.duel && (
         <div className="dueling-line">
           <span>Dueling line</span>
-          {z.duelingLine.map((c) => <Card key={c.uuid} card={c} small mine={mine} {...cardProps(c)} onClick={() => tap('inPlay')(c)} />)}
+          {z.duelingLine.map((c) => <Card key={c.uuid} card={c} small mine={mine} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />)}
         </div>
       )}
     </div>
@@ -254,64 +335,105 @@ function Slot({ label, count, back, top, onClick }: { label: string; count: numb
 
 // ── City locations ────────────────────────────────────────────
 
-function LocationMat({ loc, game, me, opp, tap, cardProps, send }: {
-  loc: LocationView; game: GameView; me: PlayerView; opp?: PlayerView; tap: Tap; cardProps: CardProps; send: Send;
+/**
+ * A City location, laid out like the real table:
+ *   opponent's characters (pushed in from their side)
+ *   ┌ the location card, with the City card(s) dealt on top, offset,
+ *   └ so the location peeks out underneath. Renown coins sit on it.
+ *   your characters (pushed in from your side)
+ * Characters stand on a colored base in their player's color; City
+ * cards never do, they lie on the location. That's how you tell them apart.
+ */
+function LocationMat({ loc, game, me, opp, tap, cardProps, send, dnd }: {
+  loc: LocationView; game: GameView; me: PlayerView; opp?: PlayerView; tap: Tap; cardProps: CardProps; send: Send; dnd: Dnd;
 }) {
   const theirs = loc.cards.filter((c) => c.controller === opp?.id);
   const city = loc.cards.filter((c) => c.controller === null);
   const mine = loc.cards.filter((c) => c.controller === me.id);
   const ctl = loc.controller === me.id ? 'ctl-me' : loc.controller ? 'ctl-opp' : '';
   const who = game.players.find((p) => p.id === loc.controller)?.name;
+  // The location itself as a card, so hovering it shows the big preview.
+  const locCard: CardView = { uuid: `loc-${loc.id}`, owner: null, controller: null, faceDown: false, engaged: false, wounds: 0,
+    def: { id: `loc-${loc.id}`, name: loc.name, type: 'location', image: loc.image } };
+  const hover = cardProps(locCard).onHover;
+  const side = (cards: CardView[], who: 'mine' | 'theirs') => (
+    <div className={`loc-side ${who}`}>
+      {cards.map((c) => <Card key={c.uuid} card={c} small mine={who === 'mine'} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />)}
+    </div>
+  );
   return (
-    <div className={`location ${ctl}`}>
-      {loc.image && <div className="loc-art" style={{ backgroundImage: `url(${loc.image})` }} />}
-      <div className="loc-row theirs">{theirs.map((c) => <Card key={c.uuid} card={c} small mine={false} {...cardProps(c)} onClick={() => tap('inPlay')(c)} />)}</div>
-      <div className="loc-banner">
+    <div className={`location ${ctl}`} data-tut={loc.id} {...dnd(loc.id)}>
+      {side(theirs, 'theirs')}
+      <div className="loc-stack">
+        <div className="loc-card" onMouseEnter={() => loc.image && hover(locCard)} onMouseLeave={() => hover(null)}>
+          {loc.image ? <img src={loc.image} alt={loc.name} draggable={false} /> : <div className="loc-card-text">{loc.name}</div>}
+          {loc.controller && <span className={`loc-flag ${ctl}`} title={`Controlled by ${who}`}>⚑</span>}
+          {loc.renown > 0 && (
+            <span className="loc-coins" title={`${loc.renown} Renown on ${loc.name}`}>
+              {Array.from({ length: Math.min(loc.renown, 5) }).map((_, i) => <span key={i} className="coin" style={{ ['--i' as string]: i }}>★</span>)}
+              {loc.renown > 5 && <b>×{loc.renown}</b>}
+            </span>
+          )}
+        </div>
+        {city.map((c, i) => (
+          <div key={c.uuid} className="dealt" style={{ ['--i' as string]: i }}>
+            <Card card={c} small {...cardProps(c)} onClick={(e) => tap('city')(c, e)} />
+          </div>
+        ))}
+      </div>
+      <div className="loc-caption">
         <span className="loc-name">{loc.name}</span>
         <span className="loc-ctl">{who ? `⚑ ${who}` : 'uncontrolled'}</span>
-        <span className="loc-renown" title="Renown on this location">
-          {game.you && <button onClick={() => send({ type: 'locationRenown', location: loc.id, delta: -1 })}>−</button>}
-          {Array.from({ length: Math.min(loc.renown, 6) }).map((_, i) => <span key={i} className="coin">★</span>)}
-          {loc.renown === 0 && <span className="no-renown">no Renown</span>}
-          {loc.renown > 6 && <b>×{loc.renown}</b>}
-          {game.you && <button onClick={() => send({ type: 'locationRenown', location: loc.id, delta: 1 })}>+</button>}
-        </span>
+        {game.you && !game.tutorial && <span className="loc-renown-adj" title="Renown on this location (manual)">
+          <button onClick={() => send({ type: 'locationRenown', location: loc.id, delta: -1 })}>−</button>
+          <span>★ {loc.renown}</span>
+          <button onClick={() => send({ type: 'locationRenown', location: loc.id, delta: 1 })}>+</button>
+        </span>}
       </div>
-      <div className="loc-row city">{city.map((c) => <Card key={c.uuid} card={c} small {...cardProps(c)} onClick={() => tap('city')(c)} />)}</div>
-      <div className="loc-row mine">{mine.map((c) => <Card key={c.uuid} card={c} small mine {...cardProps(c)} onClick={() => tap('inPlay')(c)} />)}</div>
+      {side(mine, 'mine')}
     </div>
   );
 }
 
 // ── Phase panel: the server's question for you, the duel, or whose turn ──
 
-function PhasePanel({ game, picks, setPicks, send }: { game: GameView; picks: string[]; setPicks: (u: string[]) => void; send: Send }) {
+function PhasePanel({ game, picks, setPicks, send, onHover, arenaHidden, showArena, choice }: {
+  game: GameView; picks: string[]; setPicks: (u: string[]) => void; send: Send;
+  onHover: (c: CardView | null) => void; arenaHidden: boolean; showArena: () => void;
+  choice: { hidden: boolean; show: () => void } | null; // the prompt is shown in the overlay instead
+}) {
   const p = game.prompt;
   const myTurn = game.priority === game.you && game.actions.length > 0;
   const general = game.actions.filter((a) => a.card === null);
   const name = (id: string | null) => game.players.find((x) => x.id === id)?.name;
   return (
-    <section className={`phase-panel ${p || myTurn ? 'asking' : ''}`}>
-      <div className="phase-name">{game.winner ? 'Game over' : PHASE_LABEL[game.phase]}</div>
+    <section className={`phase-panel ${p || myTurn ? 'asking' : ''}`} data-tut="ui:panel">
+      <div className="phase-name">{game.winner ? 'Game over' : game.phase === 'setup' && game.players.length > 1 ? 'Setup' : PHASE_LABEL[game.phase]}</div>
       {game.winner && <div className="phase-sub winner-text">{game.winner === 'draw' ? 'A draw.' : `🏆 ${name(game.winner)} wins!`}</div>}
-      {game.duel && <DuelBox game={game} />}
-      {p ? (
+      {game.duel && arenaHidden && <DuelBox game={game} onShow={showArena} />}
+      {p && choice ? (
+        <>
+          <div className="phase-sub">{p.title}</div>
+          <p className="muted">Make your choice over the table.</p>
+          {choice.hidden && <div className="phase-buttons"><button className="primary" onClick={choice.show}>Back to the choice</button></div>}
+        </>
+      ) : p ? (
         <>
           <div className="phase-sub">{p.title}</div>
           {p.text && <RulesText text={p.text} />}
           {p.reveal && <div className="reveal">{p.reveal.map((c) => (
-            <Card key={c.uuid} card={c} small selectable picked={picks.includes(c.uuid)}
+            <Card key={c.uuid} card={c} small selectable picked={picks.includes(c.uuid)} onHover={onHover}
               onClick={() => setPicks(picks.includes(c.uuid) ? [] : [c.uuid])} />
           ))}</div>}
           {p.select && <div className="pick-count">
             {picks.length} selected{p.select.min === p.select.max ? ` of ${p.select.min}` : ''} · tap glowing cards
           </div>}
-          <div className="phase-buttons">
+          {p.buttons.some((b) => b.id === 'riposte+') ? <Dials p={p} send={send} /> : <div className="phase-buttons">
             {p.buttons.map((b) => (
               <button key={b.id} className={b.primary ? 'primary' : ''} disabled={b.disabled}
                 onClick={() => send({ type: 'respond', promptId: p.id, choice: b.id, uuids: picks })}>{b.label}</button>
             ))}
-          </div>
+          </div>}
         </>
       ) : myTurn ? (
         <>
@@ -332,7 +454,77 @@ function PhasePanel({ game, picks, setPicks, send }: { game: GameView; picks: st
   );
 }
 
-function DuelBox({ game }: { game: GameView }) {
+/**
+ * A choice shown over the table: the cards it's about at full size, the prompt's text and buttons,
+ * and "Show table" to look at the board before deciding.
+ */
+function ChoiceOverlay({ p, picks, toggle, send, onHover, onHide }: {
+  p: NonNullable<GameView['prompt']>; picks: string[]; toggle: (uuid: string) => void; send: Send;
+  onHover: (c: CardView | null) => void; onHide: () => void;
+}) {
+  const selectable = new Set(p.select?.uuids ?? []);
+  const { min = 0, max = 0 } = p.select ?? {};
+  return (
+    <div className="choice-overlay">
+      <div className="choice-box">
+        <div className="choice-head">
+          <h3>{p.title}</h3>
+          <button className="choice-hide" onClick={onHide} title="Look at the table, then come back">👁 Show table</button>
+        </div>
+        {p.text && <RulesText text={p.text} />}
+        {p.reveal && p.reveal.length > 0 && (
+          <div className="choice-cards">
+            {p.reveal.map((c) => (
+              <Card key={c.uuid} card={c} selectable={selectable.has(c.uuid)} picked={picks.includes(c.uuid)} onHover={onHover}
+                onClick={selectable.has(c.uuid) ? () => toggle(c.uuid) : undefined} />
+            ))}
+          </div>
+        )}
+        {p.select && (
+          <div className="pick-count">
+            {picks.length} selected{min === max ? ` of ${min}` : max > 1 ? ` (${min}–${max})` : ''}
+            {p.reveal?.length ? ' · click the glowing cards' : ' · click glowing cards on the table'}
+          </div>
+        )}
+        <div className="choice-buttons">
+          {p.buttons.map((b) => (
+            <button key={b.id} className={b.primary ? 'primary' : ''} disabled={b.disabled}
+              onClick={() => send({ type: 'respond', promptId: p.id, choice: b.id, uuids: picks })}>{b.label}</button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Riposte / Parry / Thrust dials for adjusting a played card before it resolves. */
+function Dials({ p, send }: { p: NonNullable<GameView['prompt']>; send: Send }) {
+  const press = (id: string) => send({ type: 'respond', promptId: p.id, choice: id, uuids: [] });
+  const value = (k: string) => Number(p.title.match(new RegExp(`${k} (\\d+)`, 'i'))?.[1] ?? 0);
+  const lethal = p.buttons.find((b) => b.id === 'lethal')?.label.includes('✓');
+  const dial = (k: 'riposte' | 'parry' | 'thrust', icon: string) => (
+    <div className={`dial ${k}`}>
+      <span className="dial-label">{icon} {k}</span>
+      <button onClick={() => press(`${k}-`)}>−</button>
+      <b>{value(k)}</b>
+      <button onClick={() => press(`${k}+`)}>+</button>
+    </div>
+  );
+  // Scripted Techniques and Maneuvers (buttons 'ab:N'): the engine resolves them when pressed.
+  const abilities = p.buttons.filter((b) => b.id.startsWith('ab:'));
+  return (
+    <div className="dials">
+      {abilities.length > 0 && <div className="duel-abilities">
+        {abilities.map((b) => <button key={b.id} className="ability-btn" disabled={b.disabled} onClick={() => press(b.id)}>⚙ {b.label}</button>)}
+      </div>}
+      {dial('riposte', '↩')}{dial('parry', '⛨')}{dial('thrust', '➹')}
+      <button className={`lethal-toggle ${lethal ? 'on' : ''}`} onClick={() => press('lethal')}>☠ Lethal{lethal ? ' ✓' : ''}</button>
+      <button className="primary resolve-btn" onClick={() => press('resolve')}>Resolve</button>
+    </div>
+  );
+}
+
+function DuelBox({ game, onShow }: { game: GameView; onShow: () => void }) {
   const d = game.duel!;
   const all = [...game.players.flatMap((p) => [...p.zones.home, ...p.zones.duelingLine]), ...game.locations.flatMap((l) => l.cards)];
   const find = (u: string) => all.find((c) => c.uuid === u);
@@ -350,27 +542,64 @@ function DuelBox({ game }: { game: GameView }) {
   };
   return (
     <div className="duel-box">
-      <div className="duel-title">⚔ Duel {d.round > 0 ? `· round ${d.round}` : '· challenge!'}</div>
+      <div className="duel-title">⚔ Duel {d.round > 0 ? `· round ${d.round}` : '· challenge!'} <button className="show-arena" onClick={onShow}>Show</button></div>
       <div className="duel-sides">{side(d.challenger, 'Challenger')}{side(d.target, 'Target')}</div>
     </div>
   );
 }
 
 // ── Card menu ─────────────────────────────────────────────────
+// Mouse: a small popover next to the card (the hover preview already
+// shows the card big). Touch: a full sheet with the art, since there's
+// no hover on a phone.
 
-function CardMenu({ sel, mine, canAct, actions, send, close }: {
-  sel: Selected; mine: boolean; canAct: boolean; actions: AvailableAction[]; send: Send; close: () => void;
+function CardMenu({ sel, mine, canAct, manual, actions, send, close }: {
+  sel: Selected; mine: boolean; canAct: boolean; manual: boolean; actions: AvailableAction[]; send: Send; close: () => void;
 }) {
-  const { card, where } = sel;
-  const [tools, setTools] = useState(actions.length === 0);
+  const { card } = sel;
+  const [more, setMore] = useState(false);
   const go = (a: GameAction) => { send(a); close(); };
-  const move = (to: ZoneRef, extra: Partial<Extract<GameAction, { type: 'moveCard' }>> = {}) =>
-    go({ type: 'moveCard', uuid: card.uuid, to, ...extra });
-  const isCity = card.owner === null;
-  const recruited = isCity && card.controller !== null;
-  const inPlay = where === 'inPlay' || where === 'city';
-  const isChar = card.stats !== undefined;
-  const statNames: StatName[] = ['resolve', 'combat', 'finesse', 'influence'];
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [close]);
+
+  const body = (
+    <>
+      {actions.length > 0 && (
+        <div className="menu-list">
+          {actions.map((a, i) => (
+            <button key={i} className="menu-item" disabled={!!a.disabled} title={a.disabled}
+              onClick={() => go({ type: 'act', action: a.action })}>
+              {a.label}{a.disabled && <small> ({a.disabled})</small>}
+            </button>
+          ))}
+        </div>
+      )}
+      {actions.length === 0 && !canAct && <div className="muted small-print">Spectating</div>}
+      {actions.length === 0 && canAct && !manual && <div className="muted small-print">Nothing to do with this card right now.</div>}
+      {canAct && manual && <>
+        <button className="menu-more" onClick={() => setMore((v) => !v)}>{more ? '▾' : '▸'} {actions.length ? 'More (manual tools)' : 'Manual tools'}</button>
+        {more && <ManualTools sel={sel} mine={mine} go={go} />}
+      </>}
+    </>
+  );
+
+  if (canHover) {
+    // Keep the popover on screen.
+    const w = 280;
+    const left = Math.min(Math.max(8, sel.x + 12), window.innerWidth - w - 8);
+    const top = Math.min(Math.max(8, sel.y - 20), window.innerHeight - 160);
+    return (
+      <div className="pop-catcher" onMouseDown={close}>
+        <div className="popover" style={{ left, top, width: w }} onMouseDown={(e) => e.stopPropagation()}>
+          <div className="pop-title">{card.def?.name ?? 'Hidden card'}{card.def?.title && <small> · {card.def.title}</small>}</div>
+          {body}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="overlay" onClick={close}>
@@ -384,85 +613,82 @@ function CardMenu({ sel, mine, canAct, actions, send, close }: {
             {card.stats ? (
               <div className="c-stats"><span>♥ {card.stats.resolve}</span><span>⚔ {card.stats.combat}</span><span>✦ {card.stats.finesse}</span><span>♛ {card.stats.influence}</span>{card.wounds > 0 && <span className="wound-text">{card.wounds} wound{card.wounds > 1 ? 's' : ''}</span>}</div>
             ) : card.def && <Stats d={card.def} />}
-            {card.def?.thrust !== undefined && <div className="c-stats"><span>Riposte {card.def.riposte}</span><span>Parry {card.def.parry}</span><span>Thrust {card.def.thrust}</span></div>}
             {card.attachments?.length ? <p className="muted">Equipped: {card.attachments.map((a) => a.def?.name).join(', ')}</p> : null}
             <RulesText text={card.def?.text} />
-            {card.def?.illustrator && <p className="muted small-print">Art: {card.def.illustrator}</p>}
           </div>
         </div>
-
-        {actions.length > 0 && (
-          <div className="menu-actions">
-            <div className="group"><span>Actions (uses your turn)</span>
-              {actions.map((a, i) => (
-                <button key={i} className={a.disabled ? '' : 'primary'} disabled={!!a.disabled} title={a.disabled}
-                  onClick={() => go({ type: 'act', action: a.action })}>{a.label}{a.disabled ? ` (${a.disabled})` : ''}</button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {canAct && (
-          <>
-            <button className="tools-toggle" onClick={() => setTools((v) => !v)}>{tools ? '▾' : '▸'} Manual tools (for card effects)</button>
-            {tools && <div className="menu-actions">
-              {inPlay && isChar && <div className="group">
-                <span>Wounds {card.wounds}</span>
-                <button onClick={() => go({ type: 'wound', uuid: card.uuid, delta: 1 })}>+ wound</button>
-                <button onClick={() => go({ type: 'wound', uuid: card.uuid, delta: -1 })}>− wound</button>
-                {mine && <button onClick={() => go({ type: 'destroy', uuid: card.uuid })}>Destroy</button>}
-              </div>}
-              {inPlay && isChar && <div className="group"><span>Modify until Dusk</span>
-                {statNames.map((s) => (
-                  <span key={s} className="mod">
-                    {s}{card.mods?.[s] ? ` (${card.mods[s]! > 0 ? '+' : ''}${card.mods[s]})` : ''}
-                    <button onClick={() => go({ type: 'statMod', uuid: card.uuid, stat: s, delta: 1 })}>+</button>
-                    <button onClick={() => go({ type: 'statMod', uuid: card.uuid, stat: s, delta: -1 })}>−</button>
-                  </span>
-                ))}
-              </div>}
-              {(mine || (isCity && !recruited)) && <>
-                {inPlay && <div className="group">
-                  <button onClick={() => go({ type: 'toggleEngaged', uuid: card.uuid })}>{card.engaged ? 'En garde (ready)' : 'Engage'}</button>
-                  <button onClick={() => go({ type: 'flip', uuid: card.uuid })}>{card.faceDown ? 'Reveal' : 'Turn facedown'}</button>
-                </div>}
-                {isCity && <div className="group">
-                  <button onClick={() => go({ type: 'recruit', uuid: card.uuid })}>{recruited ? 'Release control' : 'Take control (no cost)'}</button>
-                </div>}
-                <div className="group"><span>Move to</span>
-                  {(!isCity || recruited) && <button onClick={() => move({ kind: 'player', zone: 'home' })}>Home</button>}
-                  {LOCATIONS.map((l) => <button key={l.id} onClick={() => move({ kind: 'location', location: l.id })}>{l.name.replace('The ', '')}</button>)}
-                </div>
-                {(!isCity || recruited) && <div className="group"><span>Send to</span>
-                  {!isCity && <button onClick={() => move({ kind: 'player', zone: 'hand' })}>Hand</button>}
-                  {!isCity && <button onClick={() => move({ kind: 'player', zone: 'discard' })}>Discard</button>}
-                  <button onClick={() => move({ kind: 'player', zone: 'locker' })}>Locker</button>
-                  {!isCity && <button onClick={() => move({ kind: 'player', zone: 'factionDeck' }, { position: 'top' })}>Deck top</button>}
-                  {!isCity && <button onClick={() => move({ kind: 'player', zone: 'factionDeck' }, { position: 'bottom' })}>Deck bottom</button>}
-                </div>}
-                {isCity && <div className="group"><span>City</span>
-                  <button onClick={() => move({ kind: 'cityDiscard' })}>City discard</button>
-                  <button onClick={() => move({ kind: 'cityDeck' }, { position: 'bottom' })}>City Deck bottom</button>
-                </div>}
-              </>}
-              {mine && where === 'hand' && <div className="group"><span>Deck</span>
-                <button onClick={() => go({ type: 'draw', count: 1 })}>Draw 1</button>
-                <button onClick={() => go({ type: 'shuffle', zone: 'factionDeck' })}>Shuffle deck</button>
-              </div>}
-              <div className="group"><span>Table</span>
-                <button onClick={() => go({ type: 'takeFirstPlayer' })}>Take First Player</button>
-                <button onClick={() => { if (confirm('Skip to the next phase? Use only if the game is stuck.')) go({ type: 'nextPhase' }); }}>Skip phase</button>
-              </div>
-            </div>}
-          </>
-        )}
+        {body}
         <button onClick={close}>Close</button>
       </div>
     </div>
   );
 }
 
-function Log({ game, send }: { game: GameView; send: Send }) {
+/** The manual tools: for card effects the rules engine doesn't automate. */
+function ManualTools({ sel, mine, go }: { sel: Selected; mine: boolean; go: (a: GameAction) => void }) {
+  const { card, where } = sel;
+  const move = (to: ZoneRef, extra: Partial<Extract<GameAction, { type: 'moveCard' }>> = {}) =>
+    go({ type: 'moveCard', uuid: card.uuid, to, ...extra });
+  const isCity = card.owner === null;
+  const recruited = isCity && card.controller !== null;
+  const inPlay = where === 'inPlay' || where === 'city';
+  const isChar = card.stats !== undefined;
+  const statNames: StatName[] = ['resolve', 'combat', 'finesse', 'influence'];
+  const short: Record<StatName, string> = { resolve: '♥', combat: '⚔', finesse: '✦', influence: '♛' };
+  return (
+    <div className="tools">
+      {inPlay && isChar && <div className="tool-row">
+        <span>Wounds</span>
+        <button onClick={() => go({ type: 'wound', uuid: card.uuid, delta: -1 })}>−</button>
+        <b>{card.wounds}</b>
+        <button onClick={() => go({ type: 'wound', uuid: card.uuid, delta: 1 })}>+</button>
+        {mine && <button className="danger" onClick={() => go({ type: 'destroy', uuid: card.uuid })}>Destroy</button>}
+      </div>}
+      {inPlay && isChar && <div className="tool-row">
+        <span>Until Dusk</span>
+        {statNames.map((s) => (
+          <span key={s} className="mod" title={s}>
+            {short[s]}{card.mods?.[s] ? <sup>{card.mods[s]! > 0 ? '+' : ''}{card.mods[s]}</sup> : null}
+            <button onClick={() => go({ type: 'statMod', uuid: card.uuid, stat: s, delta: 1 })}>+</button>
+            <button onClick={() => go({ type: 'statMod', uuid: card.uuid, stat: s, delta: -1 })}>−</button>
+          </span>
+        ))}
+      </div>}
+      {(mine || (isCity && !recruited)) && <>
+        {inPlay && <div className="tool-row">
+          <button onClick={() => go({ type: 'toggleEngaged', uuid: card.uuid })}>{card.engaged ? 'En garde' : 'Engage'}</button>
+          <button onClick={() => go({ type: 'flip', uuid: card.uuid })}>{card.faceDown ? 'Reveal' : 'Facedown'}</button>
+          {isCity && <button onClick={() => go({ type: 'recruit', uuid: card.uuid })}>{recruited ? 'Release' : 'Take control'}</button>}
+        </div>}
+        <div className="tool-row"><span>Put</span>
+          {(!isCity || recruited) && <button onClick={() => move({ kind: 'player', zone: 'home' })}>Home</button>}
+          {LOCATIONS.map((l) => <button key={l.id} onClick={() => move({ kind: 'location', location: l.id })}>{l.name.replace('The ', '').replace('Grand ', '')}</button>)}
+        </div>
+        {(!isCity || recruited) && <div className="tool-row"><span>Send</span>
+          {!isCity && <button onClick={() => move({ kind: 'player', zone: 'hand' })}>Hand</button>}
+          {!isCity && <button onClick={() => move({ kind: 'player', zone: 'discard' })}>Discard</button>}
+          <button onClick={() => move({ kind: 'player', zone: 'locker' })}>Locker</button>
+          {!isCity && <button onClick={() => move({ kind: 'player', zone: 'factionDeck' }, { position: 'top' })}>Deck ↑</button>}
+          {!isCity && <button onClick={() => move({ kind: 'player', zone: 'factionDeck' }, { position: 'bottom' })}>Deck ↓</button>}
+        </div>}
+        {isCity && !recruited && <div className="tool-row"><span>City</span>
+          <button onClick={() => move({ kind: 'cityDiscard' })}>Discard</button>
+          <button onClick={() => move({ kind: 'cityDeck' }, { position: 'bottom' })}>Deck ↓</button>
+        </div>}
+      </>}
+      {mine && where === 'hand' && <div className="tool-row"><span>Deck</span>
+        <button onClick={() => go({ type: 'draw', count: 1 })}>Draw 1</button>
+        <button onClick={() => go({ type: 'shuffle', zone: 'factionDeck' })}>Shuffle</button>
+      </div>}
+      <div className="tool-row"><span>Table</span>
+        <button onClick={() => go({ type: 'takeFirstPlayer' })}>Take ⚓</button>
+        <button onClick={() => { if (confirm('Skip to the next phase? Use only if the game is stuck.')) go({ type: 'nextPhase' }); }}>Skip phase</button>
+      </div>
+    </div>
+  );
+}
+
+function Log({ game, send, onSpectatorChat }: { game: GameView; send: Send; onSpectatorChat: (text: string) => void }) {
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
   // Braces matter: an effect must return nothing (or a cleanup function).
@@ -470,12 +696,13 @@ function Log({ game, send }: { game: GameView; send: Send }) {
   return (
     <section className="log">
       <div className="log-lines">
-        {game.log.map((l, i) => <div key={i} className={`${l.kind} ${l.text.startsWith('──') ? 'divider' : ''}`}>{l.text}</div>)}
+        {game.log.map((l, i) => <div key={i} className={`${l.kind} ${l.text.startsWith('──') ? 'divider' : ''} ${l.text.startsWith('⚙') ? 'auto' : ''}`}>{l.text}</div>)}
         <div ref={end} />
       </div>
-      {game.you && (
-        <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) send({ type: 'chat', text }); setText(''); }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Chat…" />
+      {(
+        // Players chat through a game action; spectators through their own message (they can't send actions).
+        <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) { if (game.you) send({ type: 'chat', text }); else onSpectatorChat(text); } setText(''); }}>
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={game.you ? 'Chat…' : 'Chat (as a spectator)…'} />
         </form>
       )}
     </section>

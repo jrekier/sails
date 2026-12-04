@@ -8,7 +8,7 @@ A guided tour of the code, in the order you'd want to read it.
 npm install
 npm run dev        # open http://localhost:5173 in two browser windows (one private) to play yourself
 npm run import-cards   # download the real cards from SailsDB (needs internet)
-npm test           # ~110 automated checks across 3 test files
+npm test           # about 400 checks across 8 test files, including 80 bot-vs-bot games
 ```
 
 For production: `npm run build && npm start`, then open http://localhost:3001.
@@ -50,9 +50,23 @@ This is the same design as Jigoku and Doomtown Online (the "throneteki" family).
 | `src/client/App.tsx` | Keeps the latest state from the server and shows either the lobby or the board. |
 | `src/client/components/Board.tsx` | Draws the table and the card menus. |
 | `src/client/components/Card.tsx` | Draws one card (text and stats for now; artwork later). |
-| `test/rules.ts` | 70 checks of the rules engine with exact numbers (planning, moves, claims, duels, costs, victory). |
+| `test/rules.ts` | 70 checks of the rulebook structure with exact numbers (planning, moves, claims, duels, costs, victory). |
 | `test/two-players.ts` | Starts a real server, plays as Alice and Bob over the network, and checks prompts and hidden information. |
+| `src/server/bot.ts` | **The practice bot**: the smart opponent, and the random "chaos" bot the fuzz test uses (see *Playing alone*). |
+| `test/practice.ts` | Bot vs bot stress test (40 full games) and the practice modes over the network. |
 | `test/sailsdb.ts` | Runs a fake SailsDB and checks the importer, the City Deck and deck links. |
+| `src/server/engine/` | **The card automation engine**: processes that pause (`proc.ts`), events and Reaction windows (`events.ts`), the ability pipeline (`abilities.ts`), effects (`effects.ts`), always-on modifiers (`modifiers.ts`), and the vocabulary (`types.ts`). |
+| `src/server/cards/` | **Card scripts**, one file per group (`city.ts`, `neutral.ts`, `factions.ts`, `leaders.ts`, `schemes.ts`, `characters.ts`, `characters-more.ts`, `risks.ts`, `attachments.ts`), plus `dsl.ts`, the small toolkit they're written with. |
+| `src/server/store.ts` | **Saving games**: each game's journal on disk, and bringing games back after a restart (see *Saving games* below). |
+| `src/server/rng.ts` | Seeded randomness, so a saved game replays exactly. |
+| `test/save.ts` | Replays saved games and checks they come back identical; restarts a real server mid-game. |
+| `src/server/tutorial.ts` | **The tutorial**: the stacked decks, the guide's steps, and the scripted bot (see *The tutorial* below). |
+| `src/client/components/Coach.tsx` | The tutorial's guide panel, and the glow on what it points at. |
+| `test/tutorial.ts` | Plays the tutorial as a learner would, checks the guide holds you to each lesson, and restores it from a save. |
+| `docs/rulings.md` | Official rulings and our assumptions where the rulebook is silent, each pointing to the code that implements it. |
+| `test/engine.ts` | Exact scenarios for scripted cards and timing rules. |
+| `test/real-cards.ts` | Bots play complete games with every scripted card (a fuzz test). |
+| `scripts/bot-match.ts` | The practice bot against the old random bot, many games: is a change to `bot.ts` an improvement? |
 
 ## Key concepts, explained once
 
@@ -66,15 +80,36 @@ This is the same design as Jigoku and Doomtown Online (the "throneteki" family).
 
 **React's one-way flow.** The browser never edits the game state. It sends an action and waits. When the new state arrives, React redraws whatever changed.
 
+## Playing alone: practice modes
+
+The lobby has two ways to play without a friend:
+- **🤖 Practice vs bot**: a computer opponent (`src/server/bot.ts`). It is just another player: it reads the same prompts and the same list of legal actions a browser gets, and answers through `game.handleAction`. So it can't cheat, and it follows any rule change automatically. It has no lookahead: for each decision it gives every option a score with simple rules of thumb, and takes the best one.
+  - **Planning**: the character that fits its crew best (Influence and Combat, plus a bonus for each character in play it shares a trait with, e.g. Musketeers), and a scheme with good Initiative and Panache.
+  - **High Drama**, in order of preference: claim where it wins the pressure (most Renown first); challenge when the odds are good (more Combat, a target that can't afford to refuse, never risking its Leader, enough combat cards in hand); equip, recruit or use card Actions when it can spare the cards; move a character from Home to where it can win a claim, next to its friends and away from strong enemies; otherwise pass.
+  - **Challenged**: it compares the target with every character that may intervene, and knows when intervening is free (Odette's Musketeers). It refuses only when the wounds are cheap.
+  - **Duels**: it plays the card that leaves it the fewest wounds and puts the most threat on the adversary, gambles when its hand has nothing useful, and uses a Technique or Maneuver when its effect helps this round (read from the ability's label, "+1 Riposte", "wound the adversary"…) and its cost is bearable.
+  - **Reactions**: it uses them unless the cost is too high.
+- **The chaos bot**: `botStep(g, id, { chaos: true })` is the original simple bot, which uses card abilities at random. Nobody plays against it; `test/real-cards.ts` uses it for one seat (the other is the smart bot), because random play reaches odd corners of the card scripts that sensible play never would.
+- **Is the bot getting better?** `npx tsx scripts/bot-match.ts 100` plays the smart bot against the chaos bot, swapping seats and decks every game. In December 2026 the smart bot won 80 of 100, with twice as many challenges.
+- **⇄ Play both sides**: one browser controls both seats. The view switches by itself to whichever side has to act, and the **⇄ Play as…** button in the sidebar swaps by hand. Each side only sees its own hand, so look away if you want to be fair to yourself.
+
+Because the bot plays legal moves on its own, `test/practice.ts` uses it as a **stress test** (the smart bot): two bots play 40 complete games, and the test checks that every game finishes with a winner and never crashes or gets stuck.
+
 ## The table layout
 
 The board follows the official Learn to Play layout, styled after Jigoku's online table:
 - **Your mat** (stitched leather with printed slots): Approach Deck on the **left** of your Home, then the Faction Deck, discard pile and The Locker on the **right**. Your opponent sits across from you, so their mat is mirrored.
-- **The City** runs between you: City Deck, The Docks, The Forums, The Grand Bazaar, City discard. Each location is a mat washed in its card's art, with a banner showing who controls it and its Renown coins. Your opponent's characters sit above the banner, the City card in the middle, yours below.
+- **The City** runs between you: City Deck, The Docks, The Forums, The Grand Bazaar, City discard. Each location is laid out like the real table: the **location card** lies in the middle, and each Dawn's **City card is dealt on top of it**, offset and askew, so the location peeks out underneath. Renown coins sit on the location card, and a flag in the controller's color hangs on it. **Characters are pushed in from each player's side**: your opponent's above the stack on a red base, yours below on a teal base. That's how you tell a character from a City card.
 - **Sidebar**: a plaque per player (Renown, cards in hand, Crew vs Crew Cap, the ⚓ First Player token), plus the Day 1–5 and phase tracker.
 - **Phase panel** (top right): whatever the server is asking you, your action prompt, or the duel scoreboard. Chat and the log are below it.
 - **Hand**: fanned at the bottom; hover to lift it. The **Approach Deck** opens as a drawer when you tap its slot, and opens by itself during Planning.
+- **With a mouse**: hovering any card shows it large in a fixed spot on the left, with its current stats, wounds and attachments. Clicking a card opens a small menu next to it, with only the legal actions; manual tools are folded under "More". Drag one of your characters onto a location (or back Home) to Move it; only legal moves are accepted. Escape closes menus.
+- **On touch screens** (no hover), tapping a card opens a full sheet with the art and text instead.
+- **Attachments** are tucked behind their character with their top strip peeking out above it, like on a real table. Hover one for the close-up, click it for its own menu (its Actions, manual tools). Home and each side of a location always keep one thin strip of room on top for them, so attaching a card never makes a row taller. A character with several attachments squeezes them all into that same strip, each a little higher and to the left; hovering one lifts it clear so its name shows. (CSS: `--peek` is the strip, `--step` = `--peek` / number of attachments.)
+- **Choices about cards that aren't on the table** (searching your deck, "draw two of these and sink the rest", a gamble, a long list of options) open in an **overlay** over the table, with the cards at full size. "👁 Show table" tucks it away into a small bar at the top so you can study the board, then click the bar to come back.
+- **Duels** open an **arena** over the City: the two duelists face to face as large cards, threat shown as red tokens piled on each (also on their card at the location), stats, wounds and gamble pips (used / Finesse), and under each the cards they've played this duel (gambled ones marked). In the middle, the last exchange: Riposte ↩, Parry ⛨, Thrust ➹ and the wounds that followed. Minimize it with "–" and bring it back with "Show" in the phase panel. Before a card resolves, its values appear as three **dials** plus a Lethal toggle, for Techniques and Maneuvers. The server records each round in `duel.history`, and the arena (`components/Duel.tsx`) just draws it.
 - Card size follows your window height (`--ch` in `styles.css`). On phones, the layout stacks vertically and the phase panel docks at the bottom.
+- **Layout tweak (Dec 2026, trial):** bigger cards (15% of the window height instead of 12.5%), smaller deck/pile slots, no "Home" caption or "uncontrolled" text, the City card dealt beside its location card instead of below it, the manual Renown ± shown only on hover, and the hand tucked down to a strip of card names (hover to raise it). It's all one block at the end of `styles.css`, marked `LAYOUT TWEAK`: delete that block to get the old layout back. Phones and tablets keep the old card size.
 
 ## Real cards: SailsDB
 
@@ -88,7 +123,7 @@ SailsDB (sailsdb.onrender.com) is the official card database. Its backend has a 
 
 ## The rules engine
 
-The game now runs the rulebook's structure itself. The card **texts** are still resolved by the players, as at a real table.
+The game runs the rulebook's structure itself, and card texts are being automated card by card (see *Card automation* below). Cards without a script are still resolved by the players, as at a real table.
 
 **What's automated**
 - **Dawn**: one City card on each location.
@@ -100,10 +135,10 @@ The game now runs the rulebook's structure itself. The card **texts** are still 
   - **Recruit** a Mercenary: pay its cost. It joins you en garde at that location, and the Crew Cap is checked.
   - **Equip** an attachment from hand or from the City: pay its cost. A character can have only one Armor, one Attire and one Weapon.
   - **Bring a Brute into play** from hand.
-  - **Play a Risk** for its Action, or **use a card's Action**: this spends your turn, and you resolve the text yourself.
+  - **Play a Risk** for its Action, or **use a card's Action**: this spends your turn. Scripted cards resolve themselves; for the others you resolve the text yourself.
   - **Pass.**
 - **Paying costs**: pick cards from your hand to discard. Each is worth 1; Wealth cards are worth 2 and go to The Locker. Negotiable cards offer **Parley** buttons: engage one of your en garde non-Mercenary characters there to lower the cost by their Influence. You can always Cancel.
-- **Duels**: the target Accepts, Refuses (taking wounds equal to the challenger's Combat) or Intervenes. Each round, play a combat card from hand or **gamble** (top 2 of your Faction Deck: play one, sink the other; at most your Finesse per duel). Values resolve Riposte → Parry → Thrust, leftover threat becomes wounds capped by the adversary's stat (Restricted Hostilities), and the duel ends when no threat is left. Before resolving, you can adjust the values and mark **Lethal**; that's where Techniques and Maneuvers go.
+- **Duels**: the target Accepts, Refuses (taking wounds equal to the challenger's Combat) or Intervenes (another en garde character there engages and accepts in their place). Each round, play a combat card from hand or **gamble** (top 2 of your Faction Deck: play one, sink the other; at most your Finesse per duel). Values resolve Riposte → Parry → Thrust, leftover threat becomes wounds capped by the adversary's stat (Restricted Hostilities), and the duel ends when no threat is left. Before resolving, you may use one Technique (from your participant or their attachments) and one Maneuver (on the card you played); scripted ones appear as buttons. For cards that aren't automated yet, adjust the values by hand and mark **Lethal**.
 - **Plunder**: Dominance check first, then each player takes the Renown tokens on locations they control. Players add conditional Renown by hand and press Continue. Then the Economic check (7+) and the Day 5 check with its tiebreakers.
 - **Dusk**: locations become uncontrolled, everyone returns Home en garde, leftover City cards and Brutes are discarded, schemes go to The Locker, Day-long modifiers end, and everyone discards down to the Leader's printed Panache. Renown left on locations stays.
 - **Destruction**: wounds ≥ Resolve sends the character to The Locker (Brutes go to the discard pile), and its attachments are discarded. If only one Leader is left in play, that player wins by Assassination.
@@ -114,24 +149,256 @@ The game now runs the rulebook's structure itself. The card **texts** are still 
 
 **Manual tools still work.** For card effects, tap a card and open **Manual tools**: wounds, stat modifiers until Dusk, engage/ready, move anywhere, destroy, Renown on locations (★ − / +), and Skip phase if the game ever gets stuck.
 
-### Rulebook gaps: how we read them
+### Rulebook gaps and card quirks: how we read them
 These are spots where the rulebook isn't explicit. If they're wrong, each one is a small change:
 1. **Adjacency**: The Docks and The Grand Bazaar are *not* adjacent (only through The Forums). Every Home touches all three.
 2. **Accepting a challenge**: the target starts with threat equal to the challenger's stat.
 3. **Refusing** ends the challenge, with no duel.
-4. **A second Armor, Attire or Weapon** destroys the old one, not the new one.
+4. **A second Armor, Attire or Weapon** destroys the old one, not the new one. **Offhand** attachments (e.g. Croc de Lion, Sturdy Shield) have their own slot: they don't count against the Armor/Weapon limit, but a character can have only one Offhand attachment.
+9. **Printed "*+1"** (Leather Spaulders, Pompon, Through Thick and Thin) counts as +1; the asterisk's condition is in the card text, for the players to apply.
 5. **Recruiting** doesn't need an en garde character, only one of yours at that location.
 6. **The Challenge action uses Combat.** Card effects that issue Finesse or Influence challenges are handled with the manual tools for now.
 7. **Initiative tie with a token holder**: the token passes to the next player clockwise (in 2 players, the other player).
 8. **Round 1 of a duel** requires a card; if you have none and can't gamble, you may play nothing.
 
-## Bugs found while building## Bugs found while building (and what they teach)
+## Card automation: the engine
+
+Cards are automated by small **scripts** (`src/server/cards/`), run by the **engine** (`src/server/engine/`). Five ideas make it work:
+
+**1. The game is one process that can pause.** `flow.ts` is a *generator function*: a function that can stop halfway (`yield`) and be resumed later exactly where it left off. Whenever a player must decide, the code says `const answer = yield* ask({...})`. The game (`Game.resume`) shows the prompt and stops; when the player answers, it continues on the next line with all its local variables intact. Nested card effects are then just nested function calls (`yield*`), however deep they go. (`engine/proc.ts` explains this in more detail.)
+
+**2. Everything that happens is an event, with a window before and after.** Moving, engaging, wounding, revealing, claiming, challenging, a round starting… all go through `happen()` (`engine/events.ts`):
+
+```
+before window  →  the change itself  →  after window
+```
+
+In each window, Forced abilities resolve first, then each player in turn (First Player first) may use a Reaction, round and round until everyone passes. A "before" listener can cancel the event (Stubborn: "cancel their movement") or change it (Breastplate: "reduce the number by one"). A Reaction's own effects are events too, so Reactions to Reactions just work. The card language survey found 26 event types; each card trigger maps to one of them plus a moment.
+
+**3. Abilities follow the rulebook's pipeline** (`engine/abilities.ts`): choose the performer, choose targets, pay costs, then "targeted" and "announced" events (where Silver Spine and Night of Drinking cancel things), then the effects, then a Risk goes to the discard pile. Usage limits are tracked per card: Actions and Reactions once per Day, Techniques once per duel.
+
+**4. Always-on text is recomputed, never stored** (`engine/modifiers.ts`). "Characters at this location cannot refuse challenges", "+1 Influence during pressures", "gains Sorcerer"… Each time the game asks for a stat or a trait, it adds up the printed value, the attachments, every active card's constant text, and lasting effects ("until the end of the Day"). Slower than caching, but it can never go stale: a card leaving play simply stops counting.
+
+**5. A script reads like the card.** Here is Guild Triskelion:
+
+```ts
+// The equipped character gains Duelist.
+// City Action: Engage the equipped performer • Issue a [Fin] challenge to target opposing character.
+//   Only Leaders can refuse the challenge.
+register('Guild Triskelion', {
+  constant: (g, self) => [{ kind: 'trait', trait: 'Duelist', applies: (c) => c === hostOf(g, self) }],
+  abilities: [{
+    type: 'action', city: true, label: 'issue a Finesse challenge (only Leaders can refuse)',
+    costs: [engagePerformer],
+    targets: { foe: opposingCharacter() },
+    *effect(ctx) { yield* challenge(ctx.g, ctx.performer!, ctx.targets.foe, 'finesse', ctx, { onlyLeadersRefuse: true }); },
+  }],
+});
+```
+
+**Where the engine reads the rules from.** Some timing questions aren't in the rulebook (Can you react to a Reaction? Is a cancelled Risk's cost still paid?). `docs/rulings.md` lists each answer: official Pine Box rulings first (archived on their forums), our own assumptions marked as such, and the code that implements each one.
+
+**What's automated: every card that can be in a game** (418 of 423: 404 fully, 14 partly). The other five are location cards: the three City locations have no text, and Governor's Gardens and Ole's Inn belong to a layout this app doesn't use. The order they were done in followed how often their text comes up in a game:
+- **All 10 Leaders**: in play in every game, all game long. Leaders share their name with a character card, so their scripts are registered separately (`register(name, script, 'leader')`).
+- **All 57 schemes**: one per player every Day. The text above the bar resolves itself during Planning (no more "Resolve your scheme" prompt), the abilities below the bar work all Day. Four are flagged "partly": SailsDB only has shorthand text for them, to check against the printed card.
+- **All 30 City Deck cards**, plus the old City Mercenaries and events that the City Updates replaced (in `characters-more.ts`).
+- **Every character** (90): the 39 most-played first, then the other 51 in `characters-more.ts`. Several share their name with a Leader (Kaspar, Odette, Cesca…); those approach-deck versions have different text and their own scripts.
+- **Every Risk** (162), in `cards/risks.ts` for the 146 added in December 2026, most-played first. Nine of them (Drinking Games, Improvising, Taunt, Carnaval, Roll the Bones, Robbery, Research, Nothing Personal, It's Personal) only have shorthand text on SailsDB: they are scripted from it and flagged "check the printed wording" until someone compares them with the real card.
+- **Every attachment** (60), in `cards/attachments.ts` for the 47 added in December 2026.
+
+The 14 partly automated cards are marked on their badge: 4 schemes (Castillian Caper, Rumours of the Crimson Roger, Shifting Blame, The Cat's Embargo), 9 Risks and Elisabetta Bonora's Technique only have shorthand text on SailsDB. They are scripted from that shorthand; the badge stays "partly" until someone compares them with the printed cards (the images are on Pine Box's image host, which the build machines here can't reach). `docs/rulings.md` lists how each shorthand was read.
+
+Hover a card: the badge under it says whether the engine resolves it (⚙ Automated), partly (and what's left), or you do (✋ Resolve by hand). In the log, lines starting with ⚙ (in gold) are the engine using a card. The practice decks prefer automated cards, so a practice game shows the engine at work.
+
+**Engine pieces added for the approach cards** (found by reading their text first): a *setup* event (Don Constanzo), paying a cost as an event ("While paying for a non-character card • It has −1 cost": Yevgeni), parley bonuses (Kaspar), intervening without engaging or while engaged (Odette, Mourad), "after an Action resolves" for every High Drama action (Soline), always-on changes to a duelist's combat cards (Yevgeni, Sanjay, Ren), granted abilities ("Your other Musketeers here gain 'Technique: +1 Riposte'": Jean Urbain), granted keywords (Cirilo: "Your Mercenaries gain Brute"), untargetable and protected characters (Mourad, Henri), collecting Renown as an event (Ekaterina), pressures that win ties or count only some characters, and location rules ("cannot be controlled": Leshiye, Motion to Delay).
+
+**Engine pieces added for the Risks** (December 2026, again found by reading every card's wording first):
+
+- **Maneuvers cost the card's wealth cost.** The rulebook (p. 20): "To use a Maneuver, the player must pay any and all costs." The combat values stay free. That's why Wily ("If this card was gambled, it has −1 cost") or Master of Valroux Style only make sense on cards whose only ability is a Maneuver. `engine/abilities.ts` `wealthDue()` decides when a wealth cost is paid: a Risk played (from hand or from elsewhere) and any Maneuver. The resolve prompt only offers a Maneuver you can afford.
+- **Costs that depend on the performer or the target.** `Ability.costMod(ctx)`: "If your performer is a Hero or Knight, this card has −1 cost" (Heroic Intervention), "While this card is targeting a Hero…" (Triage). The engine checks affordability with the cheapest legal choice, then charges the real price once performer and targets are chosen. If that turns out unaffordable, the card goes back to your hand as if nothing happened.
+- **"Ignore all costs"**: `Ability.waiver` (Matushka's Efficiency, Matushka's Song): "You may engage your performer. If you do, ignore all costs."
+- **Pay rules**: `CardScript.payRule`, for "While paying for this card, Thugs cannot be spent" (Bravos) and "Alquimia and Discovery cards gain Wealth" (Panacea). `payWealth` and `canAfford` both follow it.
+- **Extra actions.** "Take two more actions" (Strength of Ten), "then they may perform another action… they must be the performer" (Bloody Entrance, Cats in Every Corner). `grantActions()` queues them in `g.extraTurns`; `flow.ts highDrama()` gives the same player another turn straight away. For a required performer, `g.turnPerformer` filters the action list (`actions.ts available()`) and the card Actions (`abilities.ts performers()`), and Pass is only offered if that character has nothing to do.
+- **Delayed effects** (`g.delayed`, type `Delayed`): "When that character is destroyed, put that risk into your hand" (Fate's Kiss), "At the end of the day, if you control that location…" (Devotion), "Until your next round, your Mercenary takes your wounds" (Answering the Call). A delayed effect is like a Forced ability that isn't printed on any card in play: `emit()` resolves it right after the Forced abilities. It can expire with a round, duel, action, phase or Day, like a lasting effect.
+- **Final Strike** (A Heroic End, Overzealous) is a delayed effect: "if your participant is destroyed the round this card is played" = wait for their `destroy` event until the round ends.
+- **Changing the duel's stat**: `setDuelStat()` (You Cheated!, Subtle). Restricted Hostilities reads `d.stat` every time, so threat already in play follows the new stat.
+- **Replacing an announced combat card**: the `combatCard` event carries `data.card`, and a Reaction may swap it (Mireli's Revision discards it and gambles one for free). `gamble(g, d, me, { free: true })` doesn't count against Finesse.
+- **An additional combat card**: `additionalCombatCard()` (Broken-time) adds a card's values to this round's card, and offers a Maneuver on it.
+- **"During their next round" for gambling**: `d.noGamble` ("cannot gamble", Proper Drama) and `d.gambleChooser` ("you choose their combat card").
+- **Threat that stays**: `d.holdThreat` (Second Wind) skips the conversion of threat into wounds for one round.
+- **No more abilities**: `d.noAbilities` (Borets: "other Maneuvers and Techniques cannot be used").
+- **A card makes someone intervene**: `d.forcedIntervener` (Heroic Intervention moves your adjacent character in, and they intervene without being asked). `d.blockIntervene` is "Other characters cannot intervene" (Ambush). `ChallengeOpts.beforeResponse` lets the target dodge first (Move Along: "They may move Home engaged. If they do, cancel the challenge").
+- **What happened in the duel**: `d.wounded` and `d.destroyed` ("was wounded this duel", "after a duel where your adversary was destroyed").
+- **Copying a Technique**: `copyEffects()` (I Know that Trick!) runs another ability's effects as if printed on the copying card (rulebook p. 28: self-references mean the copying card). Costs aren't copied.
+- **A blank text box**: the `blank` Mod (Fate's Silence). `allMods()` drops the constant text of a blanked card, and `abilitiesOf()` returns nothing for it.
+- **"You cannot lose control of it"**: the `keepControl` Mod (Indomitable Will). `claim()` and `makeUncontrolled()` both check it.
+- **Uncancellable**: `Ability.uncancellable` and `GameEvent.uncancellable` (Unsanctioned Duel, Celerity). `happen()` ignores a cancel of such an event, and `useAbility()` ignores a cancel of such an ability.
+- **Repeatable**: `Ability.repeatable` (Porté Travel). After the effects, you may choose new targets, pay the costs again and resolve it again (rulebook p. 30).
+- **Pressure changes**: `PressureData` now records the final totals (`mine`, `best`) so Objection! can turn "succeeds by 1 or less" into a failure. `PressureOpts.bonus` (Pack Tactics: "+1 for each Thug moved") and `countFor` (Pull the Strand: "target opposing character adds to your total instead").
+- **Redirecting Renown**: a 'before' Reaction to `renownAdded`/`renownMoved` may set `data.redirect` (Ussuran Intrigue: "move one of that Renown to their location instead"). `removeRenown()` is "Remove a Renown" (Arson).
+- **Putting a card into play** that isn't mustered or recruited: `putIntoPlay()` (Bravos brings a Thug back from the discard pile).
+- **"Until the action resolves"**: lasting effects can now last `'action'` (Fraternité). They end when the High Drama action is over; a duel is part of the action that started it.
+- **Trait-gated Maneuvers** ("Scoundrel Maneuver", "Duelist Maneuver") now check the participant's trait.
+
+**Engine pieces added for the attachments** (December 2026):
+
+- **Equip restrictions**: `CardScript.canEquip(g, self, host, player)` ("May only equip to your Duelist", "Cannot equip to Sorcerers", Sturdy Shield's "2 Combat or more"). The Equip action only lists allowed characters (`actions.ts hostsFor`), and the `equip()` effect refuses the rest. The rulebook says an attachment goes on a card you control "unless otherwise specified"; `equipsOpponents` is that exception (Legion's Caress, Shackles).
+- **Attachments that must stay valid**: `CardScript.mustStay` (Unsavory Salve: "If they lose their Weapon, destroy this card"). `happen()` checks it after every change. Other restrictions are only checked when equipping, as the rulebook only covers trait limits.
+- **Setting a stat**: the `setStat` Mod (Corpse Speak: "[Inf] is set to 0") replaces the value after all other modifiers. A dash can't be set (rulebook p. 28).
+- **Going to the discard pile**: `CardScript.whenDiscarded` replaces or follows it (Mysta sinks instead; Eager Blade goes to The Grand Bazaar). `Game.discard()` asks every card. At Dusk, a player's own card left at a location now goes to its owner's discard pile, not the City's.
+- **Gambling**: `d.revealMod` ("reveal one less card next round", Gallegos Blade); a gamble always reveals at least one card. The existing `gambleExtra` Mod now also takes negative numbers (The Cat's Glass).
+- **A chosen combat card**: `d.forcedCard` (Grandfather's Hammer: "Unequip this card and play it as your combat card. Gain Lethal"). The round skips the question and plays that card.
+- **No Techniques next round**: `d.noTechniques` (Panzerhand). **Can't be swapped**: the `swap` restriction (Harpoon), checked by `swapParticipant()`.
+- **Opponents can't move it Home**: the `protect` Mod now has `moveHome` (Lodestone).
+- **Retargeting**: a Reaction to the `target` event may replace the target in the ability's `ctx.targets` (Cross of the Martyrs: "That opponent targets your performer instead").
+- `destroySelf` joins the costs in `dsl.ts` ("Destroy this card • …").
+- **Gambling from the bottom**: the `gambleFromBottom` Mod (Devil Jonah's Bones). `gamble()` asks the gambler "from the top or the bottom?"; from the bottom, the cards not played sink to the *top* instead.
+
+**The last four cards with full text** (December 2026), which had waited for an engine piece:
+
+- **Devil Jonah's Bones**: gambling from the bottom (above).
+- **Forged for Battle** (scheme): "When your character issues a challenge or intervenes, you may engage a Weapon or Armor equipped to them. If you do, they gain +1 Finesse for the duration of the action. (Any number of times per day, once per challenge or intervention.)" It's written as a Reaction to the `challenge` and `intervene` events with `limit: 'unlimited'`; the event remembers it was used (`data.forged`), which is the "once per challenge" part. The bonus is a lasting effect `until: 'action'`.
+- **Smuggling Run** (scheme): a `cost` Mod that knows the host, like Makepeace: +1 when an opponent equips a character at a City location where you have a Scoundrel.
+- **Suffer Not the Wicked** (scheme): a `grant` Mod, like Jean Urbain: each wounded character of yours has "Technique: If your adversary is a Sorcerer • +1 Thrust". In a duel, Techniques are checked before a performer is chosen, so the condition reads `ctx.performer ?? ctx.self`.
+
+**Engine pieces added for the last characters** (December 2026):
+
+- **Who you may challenge** with the Challenge action (`actions.ts challengeTargets`): `challengeReach` widens it (Servo Scarpa challenges next door and moves there), `challengeLimit` narrows it (Wilhelm: only Villains, Sorcerers, Monsters), `mustTarget` forces it (Vladislav while en garde). The `issueChallenge` restriction stops a character challenging at all.
+- **Refusing and intervening**: the `noRefuse` Mod (Mōri Daichi, Jesse Nkansa), `whileEngaged` for "may issue a challenge or intervene even while engaged" (Carmella, once per Day), and `engageInstead` on the intervene Mod (Rena engages her Weapon). `d.over` ends a duel on the spot (Sigurd: "Take the threat as wounds. The duel ends.").
+- **Costs that know the host**: the `cost` Mod now receives the character an attachment is being equipped to (Makepeace: +1 for characters opposing him; Kalla: −1 for herself). `costOf(g, card, player, host)`.
+- **Paying with a borrowed Wealth**: a Reaction to `payCost` can set `data.wealth` (Grand Merchant Anghos: "One of your attachments discarded this way gains Wealth").
+- **Pressures**: `PressureData.counts` (a Reaction can restrict who counts: Claude de la Roche), the `pressureTotal` Mod ("+1 to your total": Solomonia), and `pressureAlso` ("Pressures at this location also add [Com]": So It Begins).
+- **What an ability did**: `engage()` records what each ability engaged (`ctx.data.engaged`) and the pipeline marks abilities played from hand (`ctx.data.fromHand`), for "a Sorcery from your hand that engaged Ved'ma".
+- **Copies that pay**: `performCopy()` (Cesca: "performs a copy of it, paying all costs") chooses new targets and pays the ability's costs; `copyEffects()` stays the free copy. `d.lastManeuver` lets Miyato and Ota copy the Maneuver they just used.
+- **Set a stat from another stat**: `setStat` can take a function (Térence: "set his [Com] as equal to his [Inf]"), guarded against asking for itself.
+- **Engaging from moving**: the Move action's engage carries `reason: 'move'` (Angeline Demone may discard a card instead).
+- **Shared City events**: a Reaction on an uncontrolled City event ("if you control this location", Penya Shows the Way) is offered to every player, not just the First Player. `staysAtDusk` keeps a card at its location (Siren's Scream while it holds Renown).
+- **Two cards with the same name**: the old City Mercenary "Angeline Demone" and the character "Angeline Dèmone" are the same name once accents go, so a script can be registered with its card type (`register(name, script, 'mercenary')`).
+
+**Adding a card:**
+1. Find its file in `src/server/cards/` (City Deck, Neutral, factions) and copy a similar card.
+2. Quote the card text in a comment above the script.
+3. Add a scenario to `test/engine.ts` that plays it and checks the outcome.
+4. `npm test`. `test/real-cards.ts` then has bots play dozens of games with every scripted card, to catch crashes and dead ends.
+
+**Safety net:** if a script ever throws an error, the game doesn't stop: the log says so, the manual tools still work, and "Skip phase" restarts the automation at the next phase.
+
+### Testing the engine
+
+- `test/engine.ts`: exact scenarios with real cards (from `test/fixtures/cards.json`, a copy of the SailsDB data), e.g. "Eko Sorridi wounds a character *before* it leaves", "two Forced abilities at once: the First Player orders them, and the order changes the outcome".
+- `test/real-cards.ts`: bots (one chaos, one smart) play 40 complete games, each with a deck of 15 scripted Risks and attachments picked at random (×3), 5 random characters in each Approach Deck, and the old City Mercenaries and events shuffled into the City Deck. The chaos bot uses Actions, Reactions, Techniques and Maneuvers at random; the smart bot uses them when they look worthwhile. Every run tests a different mix, so run it a few times after a big change (`npx tsx test/real-cards.ts 200`). It can't tell whether a card did the *right* thing, but it finds crashes and stuck games quickly.
+
+## Card automation roadmap
+
+`scripts/survey/` reads every card and works out which engine pieces it needs; `docs/card-survey.csv` is the result, one row per card, with a `status` column to track progress. The plan built from it, seven milestones in the order that unlocks real play fastest, is in the roadmap doc: https://claude.ai/artifact/EHo64vQToNiX9GA9gYciyf
+
+A second pass reads the *language* of every card rather than the cards one by one, so the engine can cover every wording before cards get scripted (otherwise a rare phrasing turns into a one-off hack later). It runs in five steps:
+
+```
+python3 scripts/survey/language.py   # cut each card into ability pieces, normalise icons and names
+python3 scripts/survey/inventory.py  # pull out triggers, conditions, durations, targets, costs…
+python3 scripts/survey/events.py     # group the triggers into 26 game events and their moments
+python3 scripts/survey/effects.py    # list the ~45 effect operations, with the cards using each
+python3 scripts/survey/export_language.py  # → docs/card-language.csv
+```
+
+`docs/card-language.csv` has one row per event or effect with every card that uses it, so when you build, say, the "would be moved" moment, you know exactly which cards to test it with. The *Engine spec* tab of the roadmap doc turns this into the list of engine pieces, the terms the rulebook leaves undefined, and the interactions most likely to cause bugs.
+
+## Bugs found while building (and what they teach)
+
+- **Technique buttons nobody could see.** Scripted Techniques and Maneuvers were offered by the server (buttons `ab:0`, `ab:1`…), but the duel's resolve panel drew only the Riposte/Parry/Thrust dials and Resolve, so a player in the browser could never use them. The bots and the tests used them through the server, so everything passed. Found while writing the tutorial, whose step says "press Technique: Terrell Brandt". Lesson: tests that talk to the server don't test what the page shows; look at the page.
+- **An Approach drawer that never closed.** It opens by itself in Planning, and closed only when the next question arrived. After Planning comes High Drama, with no question, so it stayed open over your Home. Found by the tutorial's browser run (it couldn't click Terrell).
+- **A test that failed one time in eight.** The save test's "carry on" game let bots play 100 decisions, and sometimes a bot won by then; a finished game isn't kept, so the restore returned nothing. It now tries again until it has a game still running.
+
+- **A server that wouldn't die.** The save test starts a server, kills it, and starts it again. Started with `npx tsx …`, `kill()` only stopped `npx`; the real server kept running, kept the port, and the second start never came up. Starting `node --import tsx …` directly fixes it. Lesson: know which process you are actually holding.
+
+- **A test helper that answered the wrong question.** `pickPerformer` answered any prompt whose title contained "performer", including "target an engaged character at your performer's location", so a test picked Ved'ma as the target. Lesson (again): match the exact question, not a word that may appear in others.
+- **No blank cards left to test with.** Once every Mercenary and character had a script, the scenario tests could no longer borrow "an unscripted Mercenary" to fill the City Deck. They now invent blank ones (`plainMerc`, `traitChar('Duelist')`).
+
+- **Two Dames of Swords copying each other.** Dame of Swords copies a Technique on your participant's attachments, including another Dame of Swords, whose copy then copied the first one… The same lesson as the two Improvisings: a card that uses other cards' abilities must not reach copies of itself. Found by the bot games again.
+- **A dagger that took a Weapon slot.** Main Gauche's text on SailsDB starts with a quotation mark (`"Offhand …`), so the Offhand check (a pattern that wanted the word at the very start) missed it, and equipping it would have destroyed the character's Weapon. Lesson: data from another site has stray characters; patterns that read it should allow for them.
+- **A player's card thrown in the City's discard pile.** At Dusk, every uncontrolled card at a location went to the City discard. That was fine while only City cards could be there, but Eager Blade and Devotion leave a player's own card at a location. Now it goes to its owner's discard pile.
+
+- **Two Improvisings asking each other forever.** Improvising offers "a risk in an opponent's discard pile that you could play". With an Improvising in *each* discard pile, checking whether one can be played asked whether the other could, which asked about the first… until the stack overflowed. Lesson: a card that looks at what other cards could do must not look at copies of itself. The bot fuzz test found it within a few hundred games.
+- **A participant destroyed by their own Technique.** Syrneth Hand's cost wounded Tijani to death in the middle of choosing Techniques, and the duel then asked "what else can the dead character do?". The old code never asked that question with a cost attached; making Maneuvers cost wealth did. Now the duel checks the participant is still in play after each Technique, and their card does nothing if they're gone.
+- **The bot couldn't pay for Panacea.** Panacea makes some cards count as Wealth while paying for it, but the bot counted every card the normal way, picked too many, and the server refused. The bot now tries small combinations until one is accepted. Lesson: when a rule changes how something is counted, every place that counts must know (the server did, the bot didn't).
+- **A test that failed one time in six.** Practice decks now contain Manipulative, a Reaction to a character being mustered. When Bob's opening hand had it, the scheme test stopped at a Reaction prompt nobody answered. Lesson: tests built on random decks must answer (or decline) every question the game might ask.
+- **Every Risk is scripted, so the tests lost their blank card.** The scenario tests filled hands with "an unscripted Risk" so that nothing would fire by surprise; there are none left. They now use an invented blank card (`test-plain-risk`).
+
+- **A setup prompt nobody could answer.** Don Constanzo's "During setup" asks you to pick a Thug, but the server refused answers with "Waiting for an opponent": a game counted as *started* only once the phase left `setup`. Lesson: a status flag defined by one thing ("the phase") breaks when something new happens earlier. The fix defines it by what it means (the game process is running).
+- **"Connecting to server…" that never went away.** The same race as the empty deck dropdown: the socket connected before the page started listening, so the page never heard "connect". Seen only by watching a real browser (Playwright) play a game.
+- **The bot treated every card reveal as a gamble.** Fine when gambling was the only reveal; once schemes revealed cards ("draw two of these"), it answered wrong and the game stalled. The fuzz test caught it.
+
+- **Risk Actions that never appeared.** An ability "must be in play" by default, but a Risk is used *from your hand*, so no Risk Action was ever offered. The bot fuzz test passed anyway, because bots just didn't play them; the exact scenario tests caught it. Lesson: random testing finds crashes, not missing features. You need both kinds.
+- **"When equipping this card" never fired.** Object of Wonder's Forced ability triggers while the card is still in hand (or at a location), not yet equipped, so "only cards in play can react" missed it. The fix: abilities can say where the card must be (`zone: 'any'`), and the card an event is about is always checked.
 
 - **Express 5 changed its wildcard route** from `'*'` to `'/{*any}'`, so the production server crashed at startup. Lesson: major version upgrades break things, so run the real build, not just dev mode.
 - **The deck dropdown was empty.** The server sent the deck list the moment the socket connected, before React was listening for it. The fix is a `hello` handshake: the page asks for data once it's ready.
 - **A UI test that clicked the wrong thing.** The scripted browser looked for the word "Done" and also matched it inside the instructions text. Lesson: in tests, target the *button*, not any text.
 - **A test that froze forever.** The test hosted a fake SailsDB and then ran the importer with a *blocking* call, which froze the very process that had to answer the importer. Lesson: a process can't block while waiting on itself, so use the async version.
 - **Blank page in the game.** A `useEffect` written as `() => el.scrollIntoView()` returned a value, and new Chrome versions make that a Promise. React expects an effect to return nothing or a cleanup function, so it crashed. Adding braces, `() => { ... }`, fixed it.
+
+## Saving games
+
+Games used to live only in memory, so a restart or a redeploy wiped them. Now every game is saved as it goes, and comes back when the server starts again.
+
+**Why not just save the state?** The rules run as one paused process (the generator in `flow.ts`, see *Card automation*). A paused function can't be written to a file: where it is, and all its local variables, only exist inside the running program. So instead of saving *where* the game is, we save *how to get there*.
+
+**The journal** (`store.ts`). Each game has a file `saves/<game id>.jsonl`, one JSON object per line:
+
+```
+{"v":1,"id":"0f36cb01","host":"Jeremy","seed":"…","cityDeck":[…],"botId":"bot:0f36cb01",…}   ← the header
+{"t":"join","id":"…","name":"Jeremy","deck":{…},"cards":[…]}                               ← a player sits down
+{"t":"act","player":"…","action":{"type":"respond","promptId":"…","choice":"choose",…}}    ← every action, as sent
+```
+
+Every successful join and action goes through `Game.recorder`, which appends one line. Appending is cheap, and a crash can lose at most the line being written. Bot moves are saved too: the bot plays through `handleAction` like a browser.
+
+**Restoring** = replaying. On start-up the server reads every file, creates the game again from its header, and feeds the journal back through `addPlayer` and `handleAction`, as if the players clicked very fast. Players rejoin by refreshing the page: their browser still has the same player id.
+
+**Same randomness, every time** (`rng.ts`). For the replay to end in the same place, every random thing must come out the same: shuffles, "discard at random", a tied Initiative, and even card ids and prompt ids (answers refer to them). So each game has a secret **seed** and its own random generator. While a game runs, `Game` swaps `Math.random` for its own generator and puts the real one back afterwards, so the rules and card scripts didn't need changing. Card ids come from the same generator: they still look random (an id must never give away which card it is), but they are the same on a replay. The seed never leaves the server; with it, a player could predict the shuffles. The City Deck is saved in the header too, in case the City Updates setting changes.
+
+**When the code changed in between.** A replay runs the new code over old actions. Usually they still fit. If a new card script or a rules fix makes an old action impossible, the replay stops there: the game keeps the state it reached, its log says what happened, and the file is cut back to what replayed (so new actions follow the real state). The manual tools and "Skip phase" are there to fix anything.
+
+**Housekeeping.** A finished game's file is deleted. Files untouched for 14 days are not restored (`SAVE_MAX_AGE_DAYS`). The folder is `SAVE_DIR` (default `./saves`, ignored by git).
+
+**Tests** (`test/save.ts`): bots play games of different lengths, then each is restored from its file and compared with the original, for both players' views, prompts included (some stop mid-duel). It also checks a journal that no longer fits stops cleanly, and restarts a real server in the middle of a practice game.
+
+## The tutorial
+
+The lobby's **🎓 Learn to play** button starts a guided first Day against the bot. Pine Box has no scripted first game: their Learn to Play book only has short examples (Terrell challenges Jean, Philip claims The Docks, Kaspar parleys to recruit Angeline…). So `src/server/tutorial.ts` turns those examples into one real Day, played by the real rules engine. You lead **Kaspar Dietrich** (Eisen); the bot plays **Odette Dubois d'Arrent** (Montaigne).
+
+**What you do, in order** (34 steps): read about the table, your Leader and Dawn; pick Suffer Not the Wicked and Terrell Brandt in Planning; move Terrell and Kaspar to The Forums; recruit Angeline Demone by parleying with Kaspar (5 − 4 = 1 card); watch Odette claim The Docks, then claim The Forums yourself (5 Influence against 1); challenge Jean Urbain and duel him: play Breastplate, use Terrell's Technique, gamble; Jean is destroyed; pass; then read about Plunder and Dusk. After the last step, the game goes on as a normal game against the bot. **Skip** in the guide leaves it at any time.
+
+Three pieces make it work:
+
+1. **Stacked decks.** `new Game(host, { stacked: true })` deals the decks in the order given instead of shuffling them. `tutorialSetup()` puts the cards each lesson needs on top (your Day 1 hand, the two cards your gamble reveals, Angeline on The Forums at Dawn), then shuffles the rest once. The journal saves the decks, so a restored game deals the same.
+2. **The guide** (class `Tutorial`, kept in `game.tutorial`). A list of steps. A step either **explains** something and waits for its button (`next`), or asks you to **do** one thing and waits until it is done (`done`, checked by `Game.handleAction` after every action, the bot's included). While a step is current, the Game asks the guide before accepting anything from the learner:
+   - `checkAct` / `filter`: the High Drama actions the step allows. The card menus only show those.
+   - `checkRespond`: answers to questions ("For this lesson, play Breastplate").
+   - The manual tools are refused; the client hides them (no "More" in card menus, no Renown ± buttons).
+   The rules engine still runs every rule: the guide only narrows your choices. Its texts are functions of the game state where numbers matter (the duel rounds are described from `duel.history`).
+3. **The scripted bot** (`Tutorial.botMove`). During the tutorial the bot follows a script instead of thinking: Épée Sanglante and Jean, Renown on The Docks, move Jean, move Odette, claim The Docks, pass; accept the challenge; play Valiant Spirit (with Jean's Technique), then Status Matters, then nothing. `bot.ts` asks the guide first, and `holdsBot()` keeps the bot waiting while the guide is explaining, so it moves right after you've read about it.
+
+**Glowing.** Each step lists what to point at: card uuids, location ids, or parts of the screen (`ui:hand`, `ui:panel`, `ui:arena`, `ui:plaque-me`…). Cards carry `data-uuid` and places carry `data-tut`; `Coach.tsx` sets a `data-tutglow` attribute on the matches after every render, and `styles.css` makes them pulse. (React doesn't manage that attribute, so it never wipes it.)
+
+**Saving.** The header records `stacked` and `tutorial: { learner, bot }`. The guide's progress isn't saved: every "Next" is a game action (`{ type: 'tutorial', cmd: 'next' }`) in the journal, and every `done` is re-checked after each replayed action, so a restored tutorial comes back at the same step.
+
+**Changing it.** To change a lesson, edit `STEPS` in `tutorial.ts` (and the bot's script if the bot's part changes), then run `VERBOSE=1 npx tsx test/tutorial.ts`: it plays the whole tutorial and prints every step's text as the learner would see it.
+
+## Watching a game (spectators)
+
+Anyone in the lobby can click **👁 Watch** on a game in progress. A spectator is just a socket that is in the game's room but isn't one of its players.
+
+**What they see.** The server sends them `viewFor(null)`: the view of "nobody in particular". It's the same filter that hides your opponent's hand from you, applied to both players at once: no hands, no deck order, nothing facedown, no prompts and no actions. So a spectator can't learn anything a player couldn't, and can't tell one player the other's hand. (Hiding it on screen wouldn't be enough; see *The big idea*.)
+
+**What they can do.** Nothing to the game: `game:action` from a spectator is refused like any other illegal action. They can chat, through their own message `game:chat` (players chat through a game action, which a spectator can't send); their lines show in the log as `👁 Carol: …`. In the sidebar, **⇄ View from …'s side** flips which player sits at the bottom. That's only on their screen (a `pov` state in `Board.tsx`), so the server doesn't care.
+
+**Who's watching.** `Game.spectators` maps player id → name. In `broadcast` (index.ts), the server works out who is actually connected and watching, stores the names in `game.watchers`, and sends them to everyone in `GameView.watchers` (the sidebar shows "👁 1 watching: Carol") and to the lobby (`LobbyGame.watching`, shown on the Watch button). A refresh brings a spectator back to the game, like a player. **Leave** stops watching.
+
+**Not saved.** Spectators aren't in the journal (they don't change the game), so after a server restart a spectator lands in the lobby and clicks Watch again.
+
+**Tests:** the end of `test/two-players.ts` (Carol watches: sees no hands, gets no actions, can't act, can chat, is listed, comes back after a refresh, leaves).
 
 ## Hosting on Railway
 
@@ -142,7 +409,7 @@ Railway builds the app automatically from GitHub. It sees a Node project, runs `
 3. In the service's **Settings → Networking**, click **Generate Domain**. That URL is your site.
 4. Optional: set the healthcheck path to `/health`.
 
-Two things to know:
-- **Games live in memory.** A redeploy or restart wipes the games in progress. That's fine for now; saving games in a database comes later.
+Things to know:
+- **Saved games need a Volume.** A Railway container's disk is wiped on every deploy. In the service, add a **Volume** (for example mounted at `/data`) and set the variable `SAVE_DIR=/data/saves`. Without it, games still survive a crash or restart, but not a deploy.
 - **Run one instance only.** Both players must be connected to the same server process, so don't scale the service to several replicas.
 - Railway sets `PORT` for you, and the server reads it.
