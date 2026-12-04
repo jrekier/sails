@@ -3,19 +3,29 @@
 // If `card.def` is missing, the server hid it from us: we draw the back.
 import { useState, type DragEvent, type MouseEvent } from 'react';
 import type { CardDef, CardView } from '../../shared/types.ts';
+import { useChips } from '../phone.ts';
 
 const TYPE_LABEL: Record<string, string> = {
   leader: 'Leader', character: 'Character', scheme: 'Scheme', risk: 'Risk', attachment: 'Attachment',
   mercenary: 'Mercenary', event: 'Event', location: 'Location',
 };
 
-export function Card({ card, onClick, onHover, draggable, mine, small, selectable, picked, active, threat, onTapAttachment, attachmentProps }: {
+type CardProps = {
   card: CardView; onClick?: (e: MouseEvent) => void; onHover?: (c: CardView | null) => void; draggable?: boolean;
   mine?: boolean; small?: boolean; selectable?: boolean; picked?: boolean; active?: boolean;
   threat?: number; // duel threat on this character
   onTapAttachment?: (a: CardView, e: MouseEvent) => void;                      // click an attachment peeking out
   attachmentProps?: (a: CardView) => { selectable?: boolean; picked?: boolean }; // when a prompt asks for one
-}) {
+  full?: boolean; // always draw the real card, even on a phone
+};
+
+export function Card(props: CardProps) {
+  // On a phone (phone.ts) every card is drawn as a chip, unless asked for in full.
+  const chips = useChips();
+  return chips && !props.full ? <Chip {...props} /> : <FullCard {...props} />;
+}
+
+function FullCard({ card, onClick, onHover, draggable, mine, small, selectable, picked, active, threat, onTapAttachment, attachmentProps }: CardProps) {
   const d = card.def;
   const [broken, setBroken] = useState(false);
   const showArt = d?.image && !broken;
@@ -62,6 +72,66 @@ function Attachment({ a, i, small, onHover, onClick, selectable, picked }: {
         : <TextFace d={d} />}
     </button>
   );
+}
+
+/**
+ * A card as a phone "chip": a strip of art, the name, and the one line of numbers
+ * you need at a glance (a character's current stats, a combat card's values,
+ * a scheme's Initiative). Everything else is one tap away: the Board opens the
+ * full card in a sheet. Engaged cards are dimmed and marked ⟳ instead of turned
+ * sideways (a turned chip would need twice the room).
+ *
+ *   ┌────┬──────────────────┐
+ *   │ art│ Terrell Brandt  2│  ← wounds
+ *   │    │ ⚔3 ✦2 ♛1 ♥4     │
+ *   └────┴──────────────────┘
+ *     + Croc de Lion            ← attachments, each tappable
+ */
+function Chip({ card, onClick, mine, selectable, picked, active, threat, onTapAttachment, attachmentProps }: CardProps) {
+  const d = card.def;
+  const [broken, setBroken] = useState(false);
+  const classes = ['chip', d?.type, !d && 'back', card.engaged && 'engaged', card.faceDown && d && 'facedown-known',
+    mine === false && 'theirs', mine && 'mine', selectable && 'selectable', picked && 'picked', active && 'dueling'].filter(Boolean).join(' ');
+  const atts = card.attachments ?? [];
+  return (
+    <div className="chip-slot" data-uuid={card.uuid}>
+      <button className={classes} onClick={onClick}>
+        <span className="chip-art">
+          {d?.image && !broken ? <img src={d.image} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} /> : <span className="back-mark">⚓</span>}
+        </span>
+        <span className="chip-body">
+          <span className="chip-name">{d ? d.name : 'Hidden card'}</span>
+          {d && <span className="chip-line">{chipLine(card, d)}</span>}
+        </span>
+        {card.engaged && <span className="chip-engaged" title="engaged">⟳</span>}
+        {card.faceDown && d && <span className="chip-fd">facedown</span>}
+        {card.wounds > 0 && <span className="chip-wounds" title={`${card.wounds} wounds`}>{card.wounds}</span>}
+        {threat !== undefined && threat > 0 && <span className="chip-threat" title={`${threat} threat`}>◆{threat}</span>}
+      </button>
+      {atts.map((a) => {
+        const ap = attachmentProps?.(a) ?? {};
+        return (
+          <button key={a.uuid} data-uuid={a.uuid} className={['chip-att', a.engaged && 'engaged', ap.selectable && 'selectable', ap.picked && 'picked'].filter(Boolean).join(' ')}
+            onClick={onTapAttachment ? (e) => { e.stopPropagation(); onTapAttachment(a, e); } : undefined}>
+            + {a.def?.name ?? 'attachment'}{a.engaged ? ' ⟳' : ''}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The one line of numbers a chip shows under the name. */
+function chipLine(card: CardView, d: CardDef): string {
+  const s = card.stats;
+  if (s || d.resolve !== undefined) {
+    const v = (k: 'resolve' | 'combat' | 'finesse' | 'influence') => s?.[k] ?? d[k] ?? '–';
+    return `⚔${v('combat')} ✦${v('finesse')} ♛${v('influence')} ♥${v('resolve')}`;
+  }
+  if (d.initiative !== undefined) return `Init ${d.initiative} · Pan ${typeof d.panacheMod === 'number' && d.panacheMod >= 0 ? '+' : ''}${d.panacheMod}`;
+  const cost = d.cost !== undefined ? `${d.cost}💰` : '';
+  if (d.thrust !== undefined) return `↩${d.riposte} ⛨${d.parry} ➹${d.thrust}${cost ? ` · ${cost}` : ''}`;
+  return [d.type === 'location' ? 'Location' : TYPE_LABEL[d.type], cost].filter(Boolean).join(' · ');
 }
 
 /**

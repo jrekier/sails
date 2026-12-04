@@ -23,6 +23,8 @@ import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 're
 import { Card, Preview, RulesText, Stats } from './Card.tsx';
 import { DuelArena } from './Duel.tsx';
 import { Coach } from './Coach.tsx';
+import { PhoneMode, usePhone } from '../phone.ts';
+import { PhoneNotice } from './PhoneNotice.tsx';
 import {
   LOCATIONS, PHASES, type AvailableAction, type CardView, type GameAction, type GameView, type LocationId, type LocationView,
   type PlayerView, type StatName, type ZoneRef,
@@ -30,7 +32,8 @@ import {
 
 type Send = (a: GameAction) => void;
 type Where = 'hand' | 'approach' | 'inPlay' | 'pile' | 'city';
-interface Selected { card: CardView; where: Where; x: number; y: number }
+// `reveal`: a card shown only for a choice (not on the table): no actions or manual tools for it.
+interface Selected { card: CardView; where: Where; x: number; y: number; reveal?: boolean }
 type Tap = (w: Where) => (c: CardView, e?: MouseEvent) => void;
 type CardProps = (c: CardView) => {
   selectable: boolean; picked: boolean; active: boolean; onHover: (c: CardView | null) => void; draggable: boolean; threat?: number;
@@ -62,6 +65,10 @@ export function Board({ game, send, onLeave, seats, onSwitchSeat, onSpectatorCha
   const [hover, setHover] = useState<CardView | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [arenaHidden, setArenaHidden] = useState(false);
+  // Phone layout (phone.ts): chips instead of cards, the City in three columns, a dock at the bottom.
+  const phone = usePhone();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [locSheet, setLocSheet] = useState<LocationId | null>(null);
   // A new duel always opens the arena.
   const duelKey = game.duel ? `${game.duel.challenger}-${game.duel.target}` : null;
   useEffect(() => setArenaHidden(false), [duelKey]);
@@ -95,7 +102,9 @@ export function Board({ game, send, onLeave, seats, onSwitchSeat, onSpectatorCha
   useEffect(() => setChoiceHidden(false), [p?.id]);
 
   const tap: Tap = (where) => (card, e) => {
-    if (selectable.has(card.uuid)) { togglePick(card.uuid); return; }
+    // On a phone a chip is too small to read, so tapping one always opens the full card,
+    // and a card the question asks for is picked from there ("Select" in the sheet).
+    if (selectable.has(card.uuid) && !phone) { togglePick(card.uuid); return; }
     setPile(null);
     setHover(null);
     setSelected({ card, where, x: e?.clientX ?? 0, y: e?.clientY ?? 0 });
@@ -122,6 +131,124 @@ export function Board({ game, send, onLeave, seats, onSwitchSeat, onSpectatorCha
   });
 
   if (!me) return <div className="lobby"><p>Loading…</p></div>;
+
+  // The card sheet (touch) or popover (mouse), shared by both layouts.
+  const cardMenu = selected && (
+    <CardMenu sel={selected} mine={game.you !== null && selected.card.controller === game.you} canAct={game.you !== null && !selected.reveal}
+      manual={!game.tutorial && !selected.reveal}
+      actions={selected.reveal ? [] : game.actions.filter((a) => a.card === selected.card.uuid)}
+      pick={selectable.has(selected.card.uuid) || (selected.reveal && game.prompt?.select?.uuids.includes(selected.card.uuid))
+        ? { picked: picks.includes(selected.card.uuid), toggle: () => togglePick(selected.card.uuid) } : undefined}
+      send={send} close={() => setSelected(null)} />
+  );
+  const pileSheet = pile && (
+    <div className="overlay" onClick={() => setPile(null)}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <h3>{pile.title} ({pile.cards.length})</h3>
+        <div className="row wrap">{pile.cards.map((c) => (
+          <Card key={c.uuid} card={c} onClick={(e) => tap(c.controller === null ? 'city' : 'pile')(c, e)} />
+        ))}</div>
+        <button onClick={() => setPile(null)}>Close</button>
+      </div>
+    </div>
+  );
+
+  if (phone) {
+    // Cards shown only for a choice open their sheet too; picking happens there.
+    const inspect = (c: CardView) => { setPile(null); setSelected({ card: c, where: 'pile', x: 0, y: 0, reveal: true }); };
+    const sheetLoc = game.locations.find((l) => l.id === locSheet);
+    return (
+      <PhoneMode.Provider value={true}>
+        <div className={`table-root phone ${game.tutorial ? 'with-coach' : ''}`}>
+          <PhoneTop game={game} me={me} opp={opp} send={send} onLeave={onLeave} onLog={() => setShowLog(true)}
+            menuOpen={menuOpen} setMenuOpen={setMenuOpen}
+            onFlip={game.you === null && opp ? () => setPov(opp.id) : null} seats={seats} onSwitchSeat={onSwitchSeat} />
+
+          <main className="ph-felt">
+            <PhoneNotice />
+            {opp ? <PhoneMat p={opp} game={game} mine={false} tap={tap} cardProps={cardProps} onPile={setPile} />
+              : <div className="ph-empty">Waiting for an opponent to join… <small>Table {game.id}</small></div>}
+            {game.duel && !arenaHidden && <DuelArena game={game} onHover={() => {}} onMinimize={() => setArenaHidden(true)} />}
+            <section className="ph-city">
+              {game.locations.map((loc) => (
+                <PhoneLocation key={loc.id} loc={loc} game={game} me={me} opp={opp} tap={tap} cardProps={cardProps} onOpen={() => setLocSheet(loc.id)} />
+              ))}
+            </section>
+            <div className="ph-piles ph-citypiles">
+              <span className="ph-pile">City Deck <b>{game.cityDeck.length}</b></span>
+              <button className="ph-pile" onClick={() => setPile({ title: 'City discard', cards: game.cityDiscard })}>City discard <b>{game.cityDiscard.length}</b></button>
+            </div>
+            <PhoneMat p={me} game={game} mine={game.you === me.id} tap={tap} cardProps={cardProps} onPile={setPile}
+              onApproach={() => setApproachOpen((v) => !v)} />
+          </main>
+
+          <div className="ph-dock">
+            {game.tutorial && <Coach t={game.tutorial} send={send} />}
+            <PhasePanel game={game} picks={picks} setPicks={setPicks} send={send} onHover={() => {}} onInspect={inspect}
+              arenaHidden={arenaHidden} showArena={() => setArenaHidden(false)}
+              choice={isChoice ? { hidden: choiceHidden, show: () => setChoiceHidden(false) } : null} />
+            {game.you === me.id && approachOpen && (
+              <div className="ph-drawer">
+                <div className="drawer-head">
+                  <span>Approach Deck ({me.zones.approachDeck.length})</span>
+                  <button onClick={() => setApproachOpen(false)}>Hide</button>
+                </div>
+                <div className="ph-drawer-cards">
+                  {me.zones.approachDeck.map((c) => <Card key={c.uuid} card={c} mine {...cardProps(c)} onClick={(e) => tap('approach')(c, e)} />)}
+                </div>
+              </div>
+            )}
+            {game.you === me.id && (
+              <div className="ph-hand" data-tut="ui:hand">
+                <span className="ph-hand-label">Hand<b>{me.zones.hand.length}</b></span>
+                {me.zones.hand.map((c) => <Card key={c.uuid} card={c} mine {...cardProps(c)} onClick={(e) => tap('hand')(c, e)} />)}
+              </div>
+            )}
+          </div>
+
+          {isChoice && p && !choiceHidden && (
+            <ChoiceOverlay p={p} picks={picks} toggle={togglePick} send={send} onHover={() => {}} onInspect={inspect}
+              onHide={() => setChoiceHidden(true)} />
+          )}
+          {isChoice && p && choiceHidden && (
+            <button className="choice-pill" onClick={() => setChoiceHidden(false)}>⤴ Back to your choice</button>
+          )}
+
+          {showLog && (
+            <div className="overlay ph-log" onClick={() => setShowLog(false)}>
+              <div className="sheet" onClick={(e) => e.stopPropagation()}>
+                <div className="ph-log-head"><h3>Log &amp; chat</h3><button onClick={() => setShowLog(false)}>Close</button></div>
+                <Log game={game} send={send} onSpectatorChat={onSpectatorChat} />
+              </div>
+            </div>
+          )}
+
+          {sheetLoc && (
+            <div className="overlay" onClick={() => setLocSheet(null)}>
+              <div className="sheet" onClick={(e) => e.stopPropagation()}>
+                <div className="menu-head">
+                  {sheetLoc.image && <img className="big-art" src={sheetLoc.image} alt={sheetLoc.name} />}
+                  <div className="menu-text">
+                    <h3>{sheetLoc.name}</h3>
+                    <p className="muted">{sheetLoc.controller ? `⚑ Controlled by ${game.players.find((x) => x.id === sheetLoc.controller)?.name}` : 'Uncontrolled'}</p>
+                    <p>★ {sheetLoc.renown} Renown here</p>
+                    {game.you && !game.tutorial && <div className="tool-row"><span>Renown (manual)</span>
+                      <button onClick={() => send({ type: 'locationRenown', location: sheetLoc.id, delta: -1 })}>−</button>
+                      <b>{sheetLoc.renown}</b>
+                      <button onClick={() => send({ type: 'locationRenown', location: sheetLoc.id, delta: 1 })}>+</button>
+                    </div>}
+                  </div>
+                </div>
+                <button onClick={() => setLocSheet(null)}>Close</button>
+              </div>
+            </div>
+          )}
+          {pileSheet}
+          {cardMenu}
+        </div>
+      </PhoneMode.Provider>
+    );
+  }
 
   return (
     <div className="table-root">
@@ -188,26 +315,11 @@ export function Board({ game, send, onLeave, seats, onSwitchSeat, onSpectatorCha
         <Log game={game} send={send} onSpectatorChat={onSpectatorChat} />
       </aside>
 
-      {pile && (
-        <div className="overlay" onClick={() => setPile(null)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <h3>{pile.title} ({pile.cards.length})</h3>
-            <div className="row wrap">{pile.cards.map((c) => (
-              <Card key={c.uuid} card={c} onClick={(e) => tap(c.controller === null ? 'city' : 'pile')(c, e)} />
-            ))}</div>
-            <button onClick={() => setPile(null)}>Close</button>
-          </div>
-        </div>
-      )}
+      {pileSheet}
 
       {hover?.def && <Preview card={hover} />}
 
-      {selected && (
-        <CardMenu sel={selected} mine={game.you !== null && selected.card.controller === game.you} canAct={game.you !== null}
-          manual={!game.tutorial}
-          actions={game.actions.filter((a) => a.card === selected.card.uuid)}
-          send={send} close={() => setSelected(null)} />
-      )}
+      {cardMenu}
     </div>
   );
 }
@@ -395,11 +507,142 @@ function LocationMat({ loc, game, me, opp, tap, cardProps, send, dnd }: {
   );
 }
 
+// ── Phone layout pieces ───────────────────────────────────────
+//
+//   ┌ Bot ★1 🂠3 ⚔3/6 ⚓ │ Jeremy ★2 🂠2 ⚔3/5 ┐  PhoneTop
+//   │ Day 2 · High Drama   Your turn  Log ⋯   │
+//   ├ Deck 23 · Discard 13 · Locker 2 · …     ┤  PhoneMat (opponent):
+//   │ [chip] [chip] [chip] →                   │    piles, then Home
+//   ├──────────┬──────────┬──────────┤
+//   │ [their]  │ [their]  │          │  PhoneLocation × 3:
+//   │ DOCKS ★1 │ FORUMS ★3│ BAZAAR   │    their characters, the location,
+//   │ [city]   │ [city]   │ [city]   │    the City card(s), your characters
+//   │ [mine]   │ [mine]   │ [mine]   │
+//   ├──────────┴──────────┴──────────┤
+//   │ [chip] [chip] →  (your Home)       │  PhoneMat (you)
+//   ├════════════════════════════════════┤
+//   │ phase panel (the question, buttons) │  dock, fixed at the bottom
+//   │ Hand 3 [chip] [chip] [chip] →        │  (on the right in landscape)
+//   └────────────────────────────────────┘
+
+/** Crew size (Leader counts, Brutes don't) and the Leader, for the plaques. */
+function crewOf(p: PlayerView, game: GameView) {
+  const leader = p.zones.home.find((c) => c.def?.type === 'leader')
+    ?? game.locations.flatMap((l) => l.cards).find((c) => c.controller === p.id && c.def?.type === 'leader');
+  const crew = [...p.zones.home, ...game.locations.flatMap((l) => l.cards)]
+    .filter((c) => c.controller === p.id && c.stats && !c.def?.keywords?.includes('Brute')).length;
+  return { leader, crew, cap: leader?.def?.crewCap };
+}
+
+function PhoneTop({ game, me, opp, send, onLeave, onLog, menuOpen, setMenuOpen, onFlip, seats, onSwitchSeat }: {
+  game: GameView; me: PlayerView; opp?: PlayerView; send: Send; onLeave: () => void; onLog: () => void;
+  menuOpen: boolean; setMenuOpen: (v: boolean) => void; onFlip: (() => void) | null;
+  seats: { id: string; name: string }[] | null; onSwitchSeat: () => void;
+}) {
+  const plaque = (p: PlayerView, mine: boolean) => {
+    const { crew, cap } = crewOf(p, game);
+    return (
+      <div className={`ph-plaque ${mine ? 'me' : 'opp'} ${game.priority === p.id ? 'acting' : ''}`} data-tut={mine ? 'ui:plaque-me' : 'ui:plaque-opp'}>
+        <span className="ph-pname"><span className={`dot ${p.connected ? 'on' : ''}`} />{p.name}{game.firstPlayer === p.id && <span className="ph-fp" title="First Player">⚓</span>}</span>
+        <span className="ph-counters">
+          <span title="Renown (7 wins)"><span className="coin">★</span><b>{p.renown}</b></span>
+          <span title="Cards in hand">🂠<b>{p.zones.hand.length}</b></span>
+          <span title="Crew / Crew Cap">⚔<b>{crew}{cap !== undefined ? `/${cap}` : ''}</b></span>
+        </span>
+      </div>
+    );
+  };
+  const turn = game.priority ? (game.priority === game.you ? 'Your turn' : `${game.players.find((x) => x.id === game.priority)?.name}'s turn`) : null;
+  return (
+    <header className="ph-top">
+      <div className="ph-plaques">{opp && plaque(opp, false)}{plaque(me, game.you === me.id)}</div>
+      <div className="ph-status">
+        <span className="ph-day">Day {game.day}<small>/5</small> · {PHASE_LABEL[game.phase]}</span>
+        {turn && <span className={`turn-chip ${game.priority === game.you ? 'mine' : ''}`}>{turn}</span>}
+        {game.you === null && <span className="turn-chip">👁 Watching</span>}
+        <button onClick={onLog}>Log</button>
+        <button onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu">⋯</button>
+      </div>
+      {menuOpen && (
+        <div className="ph-menu" onClick={() => setMenuOpen(false)}>
+          {game.you === me.id && !game.tutorial && (
+            <div className="tool-row" onClick={(e) => e.stopPropagation()}><span>Your Renown (manual)</span>
+              <button onClick={() => send({ type: 'renown', delta: -1 })}>−</button><b>{me.renown}</b>
+              <button onClick={() => send({ type: 'renown', delta: 1 })}>+</button>
+            </div>
+          )}
+          {seats && <button className="seat-switch" onClick={onSwitchSeat}>⇄ Play as {seats.find((x) => x.id !== game.you)?.name}</button>}
+          {onFlip && opp && <button className="seat-switch" onClick={onFlip}>⇄ View from {opp.name}'s side</button>}
+          {game.watchers.length > 0 && <div className="watchers">👁 {game.watchers.length} watching: {game.watchers.join(', ')}</div>}
+          <button onClick={onLeave}>Leave the table</button>
+        </div>
+      )}
+    </header>
+  );
+}
+
+function PhoneMat({ p, game, mine, tap, cardProps, onPile, onApproach }: {
+  p: PlayerView; game: GameView; mine: boolean; tap: Tap; cardProps: CardProps;
+  onPile: (x: { title: string; cards: CardView[] }) => void; onApproach?: () => void;
+}) {
+  const z = p.zones;
+  const piles = (
+    <div className="ph-piles">
+      {mine ? <button className="ph-pile" onClick={onApproach}>Approach <b>{z.approachDeck.length}</b></button>
+        : <span className="ph-pile">Approach <b>{z.approachDeck.length}</b></span>}
+      <span className="ph-pile">Deck <b>{z.factionDeck.length}</b></span>
+      <button className="ph-pile" onClick={() => onPile({ title: `${p.name}'s discard`, cards: z.discard })}>Discard <b>{z.discard.length}</b></button>
+      <button className="ph-pile" onClick={() => onPile({ title: `${p.name}'s Locker`, cards: z.locker })}>Locker <b>{z.locker.length}</b></button>
+    </div>
+  );
+  const home = (
+    <div className="ph-home" data-tut={mine ? 'ui:home-me' : 'ui:home-opp'}>
+      {z.home.map((c) => <Card key={c.uuid} card={c} mine={mine} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />)}
+      {z.home.length === 0 && <span className="ph-hint">{p.name}'s Home</span>}
+      {z.duelingLine.length > 0 && !game.duel && z.duelingLine.map((c) => (
+        <Card key={c.uuid} card={c} mine={mine} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />
+      ))}
+    </div>
+  );
+  return (
+    <section className={`ph-mat ${mine ? 'me' : 'opp'} ${game.priority === p.id ? 'acting' : ''}`}>
+      {mine ? <>{home}{piles}</> : <>{piles}{home}</>}
+    </section>
+  );
+}
+
+function PhoneLocation({ loc, game, me, opp, tap, cardProps, onOpen }: {
+  loc: LocationView; game: GameView; me: PlayerView; opp?: PlayerView; tap: Tap; cardProps: CardProps; onOpen: () => void;
+}) {
+  const theirs = loc.cards.filter((c) => c.controller === opp?.id);
+  const city = loc.cards.filter((c) => c.controller === null);
+  const mine = loc.cards.filter((c) => c.controller === me.id);
+  const ctl = loc.controller === me.id ? 'ctl-me' : loc.controller ? 'ctl-opp' : '';
+  const chips = (cards: CardView[], where: Where, side?: boolean) => cards.map((c) => (
+    <Card key={c.uuid} card={c} mine={side} {...cardProps(c)} onClick={(e) => tap(where)(c, e)} />
+  ));
+  return (
+    <div className={`ph-loc ${ctl}`} data-tut={loc.id}>
+      <div className="ph-side theirs">{chips(theirs, 'inPlay', false)}</div>
+      <button className="ph-loc-head" onClick={onOpen} style={loc.image ? { backgroundImage: `url("${loc.image}")` } : undefined}>
+        <span className="ph-loc-name">{loc.name.replace(/^The /, '')}</span>
+        <span className="ph-loc-meta">
+          {loc.renown > 0 ? <><span className="coin">★</span>{loc.renown}</> : <span className="muted">no Renown</span>}
+          {loc.controller && <span className={`loc-flag-inline ${ctl}`}>⚑</span>}
+        </span>
+      </button>
+      {city.length > 0 && <div className="ph-loc-city">{chips(city, 'city')}</div>}
+      <div className="ph-side mine">{chips(mine, 'inPlay', true)}</div>
+    </div>
+  );
+}
+
 // ── Phase panel: the server's question for you, the duel, or whose turn ──
 
-function PhasePanel({ game, picks, setPicks, send, onHover, arenaHidden, showArena, choice }: {
+function PhasePanel({ game, picks, setPicks, send, onHover, onInspect, arenaHidden, showArena, choice }: {
   game: GameView; picks: string[]; setPicks: (u: string[]) => void; send: Send;
   onHover: (c: CardView | null) => void; arenaHidden: boolean; showArena: () => void;
+  onInspect?: (c: CardView) => void; // phone: tapping a shown card opens it in full (pick it from there)
   choice: { hidden: boolean; show: () => void } | null; // the prompt is shown in the overlay instead
 }) {
   const p = game.prompt;
@@ -423,10 +666,10 @@ function PhasePanel({ game, picks, setPicks, send, onHover, arenaHidden, showAre
           {p.text && <RulesText text={p.text} />}
           {p.reveal && <div className="reveal">{p.reveal.map((c) => (
             <Card key={c.uuid} card={c} small selectable picked={picks.includes(c.uuid)} onHover={onHover}
-              onClick={() => setPicks(picks.includes(c.uuid) ? [] : [c.uuid])} />
+              onClick={() => onInspect ? onInspect(c) : setPicks(picks.includes(c.uuid) ? [] : [c.uuid])} />
           ))}</div>}
           {p.select && <div className="pick-count">
-            {picks.length} selected{p.select.min === p.select.max ? ` of ${p.select.min}` : ''} · tap glowing cards
+            {picks.length} selected{p.select.min === p.select.max ? ` of ${p.select.min}` : ''} · tap {onInspect ? 'a glowing card, then Select' : 'glowing cards'}
           </div>}
           {p.buttons.some((b) => b.id === 'riposte+') ? <Dials p={p} send={send} /> : <div className="phase-buttons">
             {p.buttons.map((b) => (
@@ -458,9 +701,10 @@ function PhasePanel({ game, picks, setPicks, send, onHover, arenaHidden, showAre
  * A choice shown over the table: the cards it's about at full size, the prompt's text and buttons,
  * and "Show table" to look at the board before deciding.
  */
-function ChoiceOverlay({ p, picks, toggle, send, onHover, onHide }: {
+function ChoiceOverlay({ p, picks, toggle, send, onHover, onHide, onInspect }: {
   p: NonNullable<GameView['prompt']>; picks: string[]; toggle: (uuid: string) => void; send: Send;
   onHover: (c: CardView | null) => void; onHide: () => void;
+  onInspect?: (c: CardView) => void; // phone: every card opens in full, and is picked from there
 }) {
   const selectable = new Set(p.select?.uuids ?? []);
   const { min = 0, max = 0 } = p.select ?? {};
@@ -476,14 +720,14 @@ function ChoiceOverlay({ p, picks, toggle, send, onHover, onHide }: {
           <div className="choice-cards">
             {p.reveal.map((c) => (
               <Card key={c.uuid} card={c} selectable={selectable.has(c.uuid)} picked={picks.includes(c.uuid)} onHover={onHover}
-                onClick={selectable.has(c.uuid) ? () => toggle(c.uuid) : undefined} />
+                onClick={onInspect ? () => onInspect(c) : selectable.has(c.uuid) ? () => toggle(c.uuid) : undefined} />
             ))}
           </div>
         )}
         {p.select && (
           <div className="pick-count">
             {picks.length} selected{min === max ? ` of ${min}` : max > 1 ? ` (${min}–${max})` : ''}
-            {p.reveal?.length ? ' · click the glowing cards' : ' · click glowing cards on the table'}
+            {onInspect ? ' · tap a card to read it and select it' : p.reveal?.length ? ' · click the glowing cards' : ' · click glowing cards on the table'}
           </div>
         )}
         <div className="choice-buttons">
@@ -553,8 +797,9 @@ function DuelBox({ game, onShow }: { game: GameView; onShow: () => void }) {
 // shows the card big). Touch: a full sheet with the art, since there's
 // no hover on a phone.
 
-function CardMenu({ sel, mine, canAct, manual, actions, send, close }: {
+function CardMenu({ sel, mine, canAct, manual, actions, send, close, pick }: {
   sel: Selected; mine: boolean; canAct: boolean; manual: boolean; actions: AvailableAction[]; send: Send; close: () => void;
+  pick?: { picked: boolean; toggle: () => void }; // the current question asks for this card (phone: you pick it here)
 }) {
   const { card } = sel;
   const [more, setMore] = useState(false);
@@ -567,6 +812,11 @@ function CardMenu({ sel, mine, canAct, manual, actions, send, close }: {
 
   const body = (
     <>
+      {pick && (
+        <button className={pick.picked ? 'pick-btn picked' : 'primary pick-btn'} onClick={() => { pick.toggle(); close(); }}>
+          {pick.picked ? '✓ Selected · tap to unselect' : 'Select this card'}
+        </button>
+      )}
       {actions.length > 0 && (
         <div className="menu-list">
           {actions.map((a, i) => (
@@ -577,8 +827,8 @@ function CardMenu({ sel, mine, canAct, manual, actions, send, close }: {
           ))}
         </div>
       )}
-      {actions.length === 0 && !canAct && <div className="muted small-print">Spectating</div>}
-      {actions.length === 0 && canAct && !manual && <div className="muted small-print">Nothing to do with this card right now.</div>}
+      {actions.length === 0 && !canAct && !sel.reveal && <div className="muted small-print">Spectating</div>}
+      {actions.length === 0 && canAct && !manual && !pick && <div className="muted small-print">Nothing to do with this card right now.</div>}
       {canAct && manual && <>
         <button className="menu-more" onClick={() => setMore((v) => !v)}>{more ? '▾' : '▸'} {actions.length ? 'More (manual tools)' : 'Manual tools'}</button>
         {more && <ManualTools sel={sel} mine={mine} go={go} />}
@@ -605,7 +855,7 @@ function CardMenu({ sel, mine, canAct, manual, actions, send, close }: {
     <div className="overlay" onClick={close}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="menu-head">
-          {card.def?.image ? <img className="big-art" src={card.def.image} alt={card.def.name} /> : <Card card={card} />}
+          {card.def?.image ? <img className="big-art" src={card.def.image} alt={card.def.name} onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <Card card={card} full />}
           <div className="menu-text">
             <h3>{card.def?.name ?? 'Hidden card'}</h3>
             {card.def?.title && <p className="muted"><i>{card.def.title}</i></p>}

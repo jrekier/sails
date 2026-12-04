@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { socket } from '../socket.ts';
 import type { LobbyGame } from '../../shared/types.ts';
+import { PhoneNotice } from './PhoneNotice.tsx';
 
 export function Lobby({ games, decks, source, status, tutorial }: {
   games: LobbyGame[]; decks: { index: number; name: string }[]; source: string; status: string | null;
@@ -17,6 +18,7 @@ export function Lobby({ games, decks, source, status, tutorial }: {
     <div className="lobby">
       <h1>City of Five Sails</h1>
       <p className="subtitle">Online table · fan project</p>
+      <PhoneNotice />
 
       {tutorial && (
         <div className="panel learn">

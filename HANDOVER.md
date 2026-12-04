@@ -95,6 +95,10 @@ Devil Jonah's Bones (gamble from the bottom), Forged for Battle, Smuggling Run a
 
 The lobby's **🎓 Learn to play** plays a guided first Day: Kaspar (Eisen) against a scripted Odette bot (Montaigne), with stacked decks, built from the Learn to Play book's examples (Pine Box has no scripted tutorial). 34 steps: Planning, Move, Recruit with Parley, Claim, a duel with a Technique and a gamble, Plunder, Dusk. Then the game continues as a normal bot game. Code: `src/server/tutorial.ts`, `src/client/components/Coach.tsx`; tests: `test/tutorial.ts`. See HOW_IT_WORKS.md, *The tutorial*. It also fixed two UI bugs: scripted Technique/Maneuver buttons were never shown in the duel's resolve panel, and the Approach drawer stayed open after Planning.
 
+## Phone layout (done, 4 Dec 2026, not yet committed)
+
+Phones and upright tablets get their own table (`src/client/phone.ts` decides; `PhoneTop`, `PhoneMat`, `PhoneLocation` in `Board.tsx`; the `PHONE LAYOUT` block at the end of `styles.css`). Cards become chips (art strip, name, current numbers), the City is three columns, and the question + hand sit in a dock at the bottom (on the right in landscape). Tapping a chip always opens the full card; a card the question asks for is picked there with **Select this card**. The tutorial guide folds on phones. Desktop is unchanged. Checked with Playwright at 390×844, 844×390 and 820×1180 (play a duel card, Planning, tutorial). See HOW_IT_WORKS.md, *Playing on a phone*. Not tried on a real phone yet, and card art couldn't load in the checks (image host blocked), so look at it with real art.
+
 ## Next task
 
 The GitHub repo and Railway deploy, when Jeremy says so (with a Volume for the saves). Card work left: checking the 14 shorthand cards against the printed cards (the image host is blocked from the cloud workspace and the Mac's shell; the built-in browser or photos would work), and Pine Box's answers to the open questions. Small idea: the location card images don't load (the image host isn't reachable from here); check them on the Mac.

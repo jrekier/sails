@@ -62,6 +62,7 @@ This is the same design as Jigoku and Doomtown Online (the "throneteki" family).
 | `test/save.ts` | Replays saved games and checks they come back identical; restarts a real server mid-game. |
 | `src/server/tutorial.ts` | **The tutorial**: the stacked decks, the guide's steps, and the scripted bot (see *The tutorial* below). |
 | `src/client/components/Coach.tsx` | The tutorial's guide panel, and the glow on what it points at. |
+| `src/client/phone.ts` | Is the screen phone-sized? Switches the Board to the phone layout (see *Playing on a phone*). |
 | `test/tutorial.ts` | Plays the tutorial as a learner would, checks the guide holds you to each lesson, and restores it from a save. |
 | `docs/rulings.md` | Official rulings and our assumptions where the rulebook is silent, each pointing to the code that implements it. |
 | `test/engine.ts` | Exact scenarios for scripted cards and timing rules. |
@@ -108,8 +109,43 @@ The board follows the official Learn to Play layout, styled after Jigoku's onlin
 - **Attachments** are tucked behind their character with their top strip peeking out above it, like on a real table. Hover one for the close-up, click it for its own menu (its Actions, manual tools). Home and each side of a location always keep one thin strip of room on top for them, so attaching a card never makes a row taller. A character with several attachments squeezes them all into that same strip, each a little higher and to the left; hovering one lifts it clear so its name shows. (CSS: `--peek` is the strip, `--step` = `--peek` / number of attachments.)
 - **Choices about cards that aren't on the table** (searching your deck, "draw two of these and sink the rest", a gamble, a long list of options) open in an **overlay** over the table, with the cards at full size. "👁 Show table" tucks it away into a small bar at the top so you can study the board, then click the bar to come back.
 - **Duels** open an **arena** over the City: the two duelists face to face as large cards, threat shown as red tokens piled on each (also on their card at the location), stats, wounds and gamble pips (used / Finesse), and under each the cards they've played this duel (gambled ones marked). In the middle, the last exchange: Riposte ↩, Parry ⛨, Thrust ➹ and the wounds that followed. Minimize it with "–" and bring it back with "Show" in the phase panel. Before a card resolves, its values appear as three **dials** plus a Lethal toggle, for Techniques and Maneuvers. The server records each round in `duel.history`, and the arena (`components/Duel.tsx`) just draws it.
-- Card size follows your window height (`--ch` in `styles.css`). On phones, the layout stacks vertically and the phase panel docks at the bottom.
+- Card size follows your window height (`--ch` in `styles.css`). Phones and upright tablets get their own layout: see *Playing on a phone* below.
 - **Layout tweak (Dec 2026, trial):** bigger cards (15% of the window height instead of 12.5%), smaller deck/pile slots, no "Home" caption or "uncontrolled" text, the City card dealt beside its location card instead of below it, the manual Renown ± shown only on hover, and the hand tucked down to a strip of card names (hover to raise it). It's all one block at the end of `styles.css`, marked `LAYOUT TWEAK`: delete that block to get the old layout back. Phones and tablets keep the old card size.
+
+## Playing on a phone
+
+The table above needs roughly 1000 × 650 pixels: three locations side by side, each wide enough for cards you can read. A phone is 390 × 844 held upright, so shrinking that table only made unreadable slivers, with the question panel covering the middle of the City. So phones get **a different table**, built from the same pieces.
+
+**When.** `phone.ts` watches one media query: narrower than 720 px, *or* a tablet held upright (up to 1100 px wide), *or* a short touch screen (a phone on its side). `usePhone()` follows rotation live. Above that, nothing changes: the desktop table is drawn exactly as before.
+
+**Chips instead of cards.** A card on a phone is a *chip*: a strip of art, the name, and one line of numbers: a character's **current** stats (⚔ ✦ ♛ ♥), a combat card's ↩ ⛨ ➹ and cost, a scheme's Initiative and Panache. Wounds are a red badge, threat a red ◆ counter, attachments hang underneath as tappable tags (+ Croc de Lion). An **engaged** card is dimmed with a ⟳ over its art, instead of turned sideways (a turned chip would need twice the room). Your characters at a location have a teal edge underneath; your opponent's a red edge on top; City cards have none, and sit just under the location.
+
+How every card becomes a chip without changing every component: the Board wraps the phone table in a React **context**, `PhoneMode` (phone.ts). `Card` reads it (`useChips()`) and draws a `Chip` instead of the full card. So the hand, the duel arena, the Approach drawer and the choice overlay all switched by themselves. A card that must stay full size passes `full` (the text card in the card sheet).
+
+**Layout** (`PhoneTop`, `PhoneMat`, `PhoneLocation` in Board.tsx):
+```
+ Bot ★1 🂠3 ⚔3/6 ⚓ │ Jeremy ★2 🂠2 ⚔3/5      ← both players, one line each
+ Day 2/5 · High Drama   Your turn   Log  ⋯      ← ⋯: Leave, manual Renown, seat switch
+ Approach 6 · Deck 23 · Discard 13 · Locker 2   ← opponent's piles (tap a pile to see it)
+ [chip] [chip] →                                ← opponent's Home, scrolls sideways
+ ┌ Docks ──┬ Forums ─┬ Bazaar ─┐                ← the City, one column per location:
+ │ their   │ their   │         │                  their characters, the location (tap it
+ │ DOCKS ★1│FORUMS ★3│ BAZAAR  │                  for its card and manual Renown),
+ │ city    │ city    │ city    │                  the City card(s), your characters
+ │ mine    │ mine    │ mine    │
+ [chip] [chip] →   your Home, then your piles
+ ═══ the dock, at the bottom of the screen ═══
+ the guide (tutorial), the question and its buttons, the Approach drawer, your hand
+```
+Turned sideways, the dock becomes a column on the right and the table scrolls on the left. Upright tablets get the same layout with bigger chips.
+
+**Tapping.** A chip is too small to read, so tapping one **always** opens the full card in a sheet (art, text, its actions). When the current question asks for that card (a combat card in a duel, your scheme in Planning, a card shown for a choice), the sheet starts with **Select this card**; you then confirm in the dock as usual. That's one more tap than on a computer, but you always see what you're picking.
+
+**The tutorial** on a phone: the guide sits at the top of the dock. Its button stays in view while the text scrolls, and ▾ folds it down to its title to see the table (each new step unfolds it).
+
+**A notice for phones.** On a real phone (not an upright tablet), the lobby and the table show "Five Sails plays best on a computer or tablet…" with tips (tap a card to read it, turn the phone sideways). ✕ closes it for good in that browser (`phoneNoticeDismissed` in localStorage). It's `components/PhoneNotice.tsx`.
+
+**What a phone can't do:** drag to move (use the card's Move actions) and hover previews (tap instead). Card art comes from Pine Box's image host, like on the desktop.
 
 ## Real cards: SailsDB
 
@@ -305,6 +341,8 @@ python3 scripts/survey/export_language.py  # → docs/card-language.csv
 `docs/card-language.csv` has one row per event or effect with every card that uses it, so when you build, say, the "would be moved" moment, you know exactly which cards to test it with. The *Engine spec* tab of the roadmap doc turns this into the list of engine pieces, the terms the rulebook leaves undefined, and the interactions most likely to cause bugs.
 
 ## Bugs found while building (and what they teach)
+
+- **A phone layout that was the desktop layout, squeezed.** Below 1100 px the old CSS only stacked the columns and shrank the cards, so on a phone the three locations became slivers and the question panel, docked at the bottom, covered the City. No amount of CSS on the same markup fixes that: there isn't room for three columns of real cards. The fix was a second layout with a different unit (chips), chosen in React (`phone.ts`), not just restyled. Lesson: when the screen is a third of the size, change what you draw, not just its size. (Seen only in screenshots at 390 × 844, again.)
 
 - **Technique buttons nobody could see.** Scripted Techniques and Maneuvers were offered by the server (buttons `ab:0`, `ab:1`…), but the duel's resolve panel drew only the Riposte/Parry/Thrust dials and Resolve, so a player in the browser could never use them. The bots and the tests used them through the server, so everything passed. Found while writing the tutorial, whose step says "press Technique: Terrell Brandt". Lesson: tests that talk to the server don't test what the page shows; look at the page.
 - **An Approach drawer that never closed.** It opens by itself in Planning, and closed only when the next question arrived. After Planning comes High Drama, with no question, so it stayed open over your Home. Found by the tutorial's browser run (it couldn't click Terrell).

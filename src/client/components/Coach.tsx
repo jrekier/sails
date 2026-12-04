@@ -13,7 +13,7 @@
 // a prop through every component: React doesn't manage data-tutglow, so
 // it never removes it, and styles.css draws the glow.
 // ─────────────────────────────────────────────────────────────
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { RulesText } from './Card.tsx';
 import type { GameAction, TutorialView } from '../../shared/types.ts';
 
@@ -29,15 +29,20 @@ export function Coach({ t, send }: { t: TutorialView; send: (a: GameAction) => v
   // Leaving the tutorial (or unmounting) clears every mark.
   useEffect(() => () => document.querySelectorAll('[data-tutglow]').forEach((el) => el.removeAttribute('data-tutglow')), []);
 
+  // Phones: the guide can fold down to its title, to see the table. Each new step unfolds it again.
+  const [folded, setFolded] = useState(false);
+  useEffect(() => setFolded(false), [t.step]);
+
   const skip = () => {
     if (confirm('Leave the guide? The game goes on as a normal game against the bot.')) send({ type: 'tutorial', cmd: 'skip' });
   };
   return (
-    <section className={`coach ${t.next ? 'explain' : t.watching ? 'watching' : 'todo'}`}>
+    <section className={`coach ${t.next ? 'explain' : t.watching ? 'watching' : 'todo'} ${folded ? 'folded' : ''}`}>
       <div className="coach-head">
         <span className="coach-badge">🎓 Tutorial</span>
         <span className="coach-count">{t.step} / {t.total}</span>
         <button className="coach-skip" onClick={skip} title="Leave the guide and play on freely">Skip</button>
+        <button className="coach-fold" onClick={() => setFolded(!folded)} title={folded ? 'Show the guide' : 'Fold the guide'}>{folded ? '▴' : '▾'}</button>
       </div>
       <div className="coach-progress"><span style={{ width: `${(100 * t.step) / t.total}%` }} /></div>
       <h3 className="coach-title">{t.title}</h3>

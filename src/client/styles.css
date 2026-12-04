@@ -615,3 +615,217 @@ body { font-size: 15px; }
   .plaque .adj, .loc-renown-adj button { visibility: visible; } /* no hover on touch screens */
 }
 /* ═════ end of LAYOUT TWEAK ═════ */
+
+/* ═════════════════════════════════════════════════════════════
+   PHONE LAYOUT (Dec 2026). Board.tsx draws a different table when
+   phone.ts says the screen is phone-sized: cards become "chips"
+   (art strip, name, one line of numbers), the City is three
+   columns, and the question + your hand sit in a dock at the
+   bottom (on the right in landscape). Everything is scoped to
+   .table-root.phone, so the desktop table is untouched.
+   ═════════════════════════════════════════════════════════════ */
+.table-root.phone { display: flex; flex-direction: column; height: auto; min-height: 100dvh; overflow: visible; font-size: 14px; }
+/* The table takes the free height, so the dock always ends at the bottom of the screen. */
+.phone .ph-felt { flex: 1; display: grid; gap: 6px; padding: 6px 6px 12px; align-content: start; }
+
+/* Top bar: both players on one line each, then Day/phase and the buttons. */
+.ph-top { position: relative; display: grid; gap: 4px; padding: 6px 6px 4px; background: rgba(5,10,18,.8); border-bottom: 1px solid rgba(209,169,84,.25); }
+.ph-plaques { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ph-plaque { min-width: 0; padding: 4px 6px; border-radius: 8px; background: linear-gradient(var(--leather2), var(--leather)); border: 1px solid #5a4330; display: grid; gap: 2px; }
+.ph-plaque.me { border-left: 3px solid var(--me); } .ph-plaque.opp { border-left: 3px solid var(--opp); }
+.ph-plaque.acting { box-shadow: 0 0 0 1px var(--brass), 0 0 10px var(--brass-glow); }
+.ph-pname { display: flex; align-items: center; gap: 5px; font-family: 'IM Fell English SC', Georgia, serif; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-plaque.me .ph-pname { color: #9fe3d9; } .ph-plaque.opp .ph-pname { color: #f2a596; }
+.ph-fp { margin-left: auto; font-size: 13px; color: var(--brass); }
+.ph-counters { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--muted); }
+.ph-counters > span { display: inline-flex; align-items: center; gap: 3px; }
+.ph-counters b { color: var(--text); font-size: 14px; }
+.ph-counters .coin { width: 18px; height: 18px; font-size: 10px; }
+.ph-counters span:first-child b { color: var(--brass); font-size: 16px; }
+.ph-status { display: flex; align-items: center; gap: 6px; }
+.ph-day { flex: 1; font-family: 'IM Fell English SC', Georgia, serif; color: var(--brass); font-size: 15px; white-space: nowrap; }
+.ph-day small { color: var(--muted); }
+.ph-status .turn-chip { padding: 2px 8px; white-space: nowrap; }
+.ph-status button { padding: 3px 10px; font-size: 13px; }
+.ph-menu { position: absolute; right: 6px; top: 100%; z-index: 30; display: grid; gap: 6px; padding: 8px; min-width: 220px;
+  background: rgba(12,22,36,.98); border: 1px solid var(--brass-dim); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+
+/* Player mats: a line of pile counters, and Home as a scrolling row of chips. */
+.ph-mat { display: grid; gap: 4px; padding: 5px; border-radius: 10px; background: linear-gradient(var(--leather2), var(--leather)); border: 1px solid #5a4330; }
+.ph-mat.me { border-bottom: 3px solid var(--me); } .ph-mat.opp { border-top: 3px solid var(--opp); }
+.ph-mat.acting { box-shadow: 0 0 0 1px var(--brass-glow); }
+.ph-piles { display: flex; gap: 4px; flex-wrap: wrap; }
+.ph-pile { font-size: 11px; padding: 2px 7px; border-radius: 10px; color: var(--muted); background: rgba(0,0,0,.25); border: 1px solid rgba(209,169,84,.2); white-space: nowrap; }
+.ph-pile b { color: var(--brass); margin-left: 3px; }
+button.ph-pile { color: #c9d3dc; }
+.ph-citypiles { justify-content: center; }
+.ph-home { display: flex; gap: 5px; overflow-x: auto; min-height: 44px; align-items: flex-start; padding-bottom: 2px; }
+.ph-home > .chip-slot { flex: 0 0 132px; }
+.ph-hint { margin: auto; color: rgba(209,169,84,.3); font-family: 'IM Fell English SC', Georgia, serif; font-size: 16px; }
+.ph-empty { padding: 20px; text-align: center; color: var(--muted); }
+
+/* The City: three columns, each one location. */
+.ph-city { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.ph-loc { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 3px; border-radius: 10px;
+  border: 1px dashed rgba(209,169,84,.2); background: radial-gradient(ellipse at 50% 50%, rgba(209,169,84,.06), transparent 70%); }
+.ph-loc.ctl-me { border: 1px solid rgba(63,180,168,.6); background: radial-gradient(ellipse at 50% 50%, rgba(63,180,168,.14), transparent 75%); }
+.ph-loc.ctl-opp { border: 1px solid rgba(208,96,79,.6); background: radial-gradient(ellipse at 50% 50%, rgba(208,96,79,.14), transparent 75%); }
+.ph-side { display: flex; flex-direction: column; gap: 4px; min-height: 20px; }
+.ph-side.theirs > .chip-slot .chip { border-top: 3px solid var(--opp); }
+.ph-side.mine > .chip-slot .chip { border-bottom: 3px solid var(--me); }
+.ph-side.mine { justify-content: flex-end; }
+.ph-loc-head { position: relative; display: grid; justify-items: center; gap: 1px; padding: 6px 2px; border-radius: 7px; overflow: hidden;
+  background: #1b2f46 center 30% / cover no-repeat; border: 1px solid rgba(209,169,84,.4); }
+.ph-loc-head::before { content: ''; position: absolute; inset: 0; background: rgba(8,14,24,.68); }
+.ph-loc-head > * { position: relative; }
+.ph-loc-name { font-family: 'IM Fell English SC', Georgia, serif; color: var(--brass); font-size: 15px; line-height: 1.05; text-align: center; text-shadow: 0 1px 3px #000; }
+.ph-loc-meta { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--brass); }
+.ph-loc-meta .coin { width: 16px; height: 16px; font-size: 9px; }
+.ph-loc-meta .muted { font-weight: 400; font-size: 10px; }
+.loc-flag-inline { font-size: 14px; } .loc-flag-inline.ctl-me { color: var(--me); } .loc-flag-inline.ctl-opp { color: var(--opp); }
+.ph-loc.ctl-me .ph-loc-head { border-color: var(--me); } .ph-loc.ctl-opp .ph-loc-head { border-color: var(--opp); }
+.ph-loc-city { display: flex; flex-direction: column; gap: 3px; padding: 0 4px; }
+.ph-loc-city .chip { background: #dfe6e3; transform: rotate(-1.5deg); }
+
+/* ── Chips: a card drawn small but readable ── */
+.chip-slot { position: relative; min-width: 0; display: grid; gap: 1px; }
+.chip { position: relative; display: flex; align-items: stretch; gap: 0; width: 100%; min-height: 40px; padding: 0; text-align: left;
+  border-radius: 6px; overflow: hidden; background: var(--parchment); color: var(--ink); border: 1px solid #b8a578; box-shadow: 0 2px 5px rgba(0,0,0,.45); }
+.chip.leader { background: linear-gradient(#f5e9c8, #e3cf9c); border-color: var(--brass); }
+.chip.scheme { background: #e6dcc9; }
+.chip.event, .chip.mercenary { background: #dfe6e3; }
+.chip.back { background: repeating-linear-gradient(45deg, #23405a, #23405a 6px, #1d3650 6px, #1d3650 12px); color: var(--brass); border-color: var(--brass-dim); }
+.chip-art { flex: 0 0 26px; background: #2a3a4c; display: grid; place-items: center; overflow: hidden; }
+.chip-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
+.chip-art .back-mark { font-size: 13px; }
+.chip-body { flex: 1; min-width: 0; display: grid; align-content: center; gap: 1px; padding: 3px 4px 3px 5px; }
+.chip-name { font-weight: 600; font-size: 11.5px; line-height: 1.12; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chip-line { font-size: 10.5px; font-weight: 600; color: #6b4a22; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+.chip.back .chip-name { color: var(--brass); }
+.chip.engaged { filter: saturate(.45) brightness(.72); }
+.chip-engaged { position: absolute; left: 0; top: 0; bottom: 0; width: 26px; display: grid; place-items: center; font-size: 17px; font-weight: 700;
+  color: #fff; background: rgba(20,10,0,.55); text-shadow: 0 1px 2px #000; }
+.chip-fd { position: absolute; right: 2px; top: 1px; font-size: 8px; background: rgba(0,0,0,.7); color: var(--brass); padding: 0 3px; border-radius: 3px; }
+.chip.facedown-known { outline: 2px dashed var(--brass-dim); opacity: .85; }
+.chip-wounds { position: absolute; right: 2px; top: 2px; min-width: 17px; height: 17px; border-radius: 9px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff;
+  background: radial-gradient(circle at 35% 30%, #e0473a, #8e1a12); box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.chip-threat { position: absolute; left: 1px; bottom: 1px; font-size: 10px; font-weight: 700; color: #ffd6cf; background: #8e1a12; border-radius: 4px; padding: 0 3px; }
+.chip.selectable { box-shadow: 0 0 0 2px rgba(242,199,92,.9), 0 0 10px rgba(242,199,92,.8); }
+.chip.picked { box-shadow: 0 0 0 3px var(--me), 0 0 12px var(--me); }
+.chip.dueling { box-shadow: 0 0 0 2px #e0533f, 0 0 10px #e0533f; }
+.chip-att { font-size: 10px; text-align: left; padding: 1px 5px; border-radius: 0 0 6px 6px; margin: 0 4px; background: #c9b88f; color: #3b2a12; border: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-att.engaged { filter: brightness(.7); }
+.chip-att.selectable { box-shadow: 0 0 0 2px rgba(242,199,92,.9); }
+.chip-att.picked { box-shadow: 0 0 0 2px var(--me); }
+[data-tutglow].chip-slot { animation: tut-pulse 1.4s ease-in-out infinite; }
+
+/* ── The dock: the question, the Approach drawer and your hand, fixed at the bottom ── */
+.ph-dock { position: sticky; bottom: 0; z-index: 9; display: grid; gap: 0; max-height: 66dvh; overflow-y: auto; overscroll-behavior: contain;
+  background: rgba(8,14,24,.97); border-top: 2px solid var(--brass-dim); box-shadow: 0 -8px 24px rgba(0,0,0,.6);
+  padding-bottom: env(safe-area-inset-bottom); }
+.phone .phase-panel { margin: 0; padding: 6px 8px; border: none; border-radius: 0; box-shadow: none; background: transparent; gap: 5px; max-height: 46dvh; }
+.phone .phase-panel.asking { box-shadow: inset 0 3px 0 var(--brass); }
+.phone .phase-name { display: none; }
+.phone .phase-sub { font-size: 15px; }
+.phone .phase-panel .rules, .phone .phase-panel p { font-size: 13px; margin: 0; }
+.phone .phase-buttons button { padding: 9px 10px; font-size: 14px; }
+.phone .reveal { display: grid; grid-template-columns: 1fr 1fr; }
+.phone .dials { gap: 5px; }
+.phone .dial button { padding: 4px 10px; }
+.phone .duel-box { padding: 4px; }
+.ph-hand { display: flex; gap: 5px; overflow-x: auto; padding: 5px 6px 6px; border-top: 1px solid rgba(209,169,84,.2); align-items: flex-start; }
+.ph-hand > .chip-slot { flex: 0 0 128px; }
+.ph-hand-label { flex: none; align-self: center; display: grid; justify-items: center; font-size: 9px; letter-spacing: .15em; text-transform: uppercase; color: var(--brass); }
+.ph-hand-label b { font-size: 16px; letter-spacing: 0; }
+.ph-drawer { border-top: 1px solid rgba(209,169,84,.3); padding: 5px 6px; background: linear-gradient(var(--leather2), var(--leather)); }
+.ph-drawer .drawer-head { margin-bottom: 4px; font-size: 15px; }
+.ph-drawer-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 5px; max-height: 24dvh; overflow-y: auto; }
+.phone .coach { margin: 0; border-radius: 0; max-height: 30dvh; padding: 6px 10px 0; gap: 4px; }
+.phone .coach-next, .phone .coach-status { position: sticky; bottom: 0; margin: 0 -10px; padding: 6px 10px; justify-self: stretch;
+  background: linear-gradient(rgba(226,210,172,0), rgba(226,210,172,1) 30%); }
+.phone .coach-next { margin: 0; padding: 9px; background: linear-gradient(#e0bd6a, #b98f3c); }
+.phone .coach-next { position: sticky; bottom: 6px; }
+.coach-fold { display: none; }
+.phone .coach-fold { display: inline-block; padding: 1px 9px; font-size: 12px; background: transparent; color: #6b5a40; border-color: #b9a37a; }
+.phone .coach.folded .rules, .phone .coach.folded .coach-progress { display: none; }
+.phone .coach.folded .coach-title { font-size: 14px; }
+.phone .coach-title { font-size: 16px; }
+.phone .coach .rules { font-size: 12.5px; }
+
+/* The duel arena, compact: the two duelists side by side, the exchange below. */
+.phone .arena { padding: 6px; border-radius: 10px; }
+.phone .arena-head { gap: 6px; padding-bottom: 4px; margin-bottom: 4px; padding-right: 30px; }
+.phone .arena-title { font-size: 16px; }
+.phone .arena-body { grid-template-columns: 1fr 1fr; gap: 6px; }
+.phone .arena-center { grid-column: 1 / -1; grid-row: 2; padding-top: 0; }
+.phone .duelist-big { padding: 4px; gap: 3px; }
+.phone .duelist-big .portrait { width: 100%; }
+/* Threat on a duelist: just a red counter at the chip's bottom-left (the token pile needs room a chip hasn't got). */
+.phone .threat-pile.big { left: auto; right: 4px; bottom: -9px; z-index: 5; }
+.phone .threat-pile.big .threat-token { display: none; }
+.phone .threat-pile.big b { font-size: 12px; padding: 0 6px; }
+.phone .threat-pile.big b::before { content: '◆ '; }
+.phone .duelist-name { display: none; }
+.phone .played-line { display: grid; gap: 3px; width: 100%; }
+.phone .gamble-tag { bottom: auto; top: -6px; left: auto; right: 4px; transform: none; }
+.phone .swords { display: none; }
+.phone .exchange { padding: 5px 8px; width: 100%; }
+.phone .exchange .chip-slot { width: 150px; }
+.phone .result { font-size: 15px; }
+
+/* Choice overlay over the whole screen, sheets and the log. */
+.phone .choice-overlay { position: fixed; z-index: 15; padding: 8px; align-items: flex-end; }
+.phone .choice-box { max-width: 100%; width: 100%; max-height: 88dvh; padding: 10px; gap: 8px; }
+.phone .choice-head h3 { font-size: 17px; }
+.phone .choice-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; padding: 2px; }
+.phone .choice-cards .chip:not(.selectable) { filter: brightness(.75); }
+.phone .choice-pill { position: fixed; top: 6px; z-index: 15; }
+.phone .sheet { max-height: 90dvh; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
+.phone .sheet .row.wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 5px; }
+.phone .menu-head { flex-direction: row; gap: 10px; }
+.phone .big-art { width: 42%; align-self: flex-start; }
+.phone .menu-text h3 { font-size: 19px; }
+.phone .menu-text .rules { font-size: 13px; }
+.phone .menu-item { padding: 10px; font-size: 14px; }
+.pick-btn { padding: 11px; font-size: 15px; }
+.pick-btn.picked { border-color: var(--me); color: #9fe3d9; }
+.ph-log .sheet { height: 85dvh; grid-template-rows: auto 1fr; }
+.ph-log .log { display: flex; margin: 0; min-height: 0; }
+.ph-log-head { display: flex; justify-content: space-between; align-items: center; }
+
+/* Landscape phone: the dock becomes a column on the right, the table scrolls on the left. */
+@media (orientation: landscape) {
+  .table-root.phone { display: grid; grid-template-columns: 1fr minmax(250px, 36%); grid-template-rows: auto 1fr; height: 100dvh; overflow: hidden; }
+  .phone .ph-top { grid-column: 1; grid-row: 1; }
+  .phone .ph-felt { grid-column: 1; grid-row: 2; overflow-y: auto; min-height: 0; }
+  .phone .ph-dock { grid-column: 2; grid-row: 1 / 3; position: static; max-height: none; height: 100dvh; overflow-y: auto;
+    border-top: none; border-left: 2px solid var(--brass-dim); align-content: start; padding-bottom: 0; }
+  .phone .phase-panel { max-height: none; }
+  .phone .ph-hand { flex-wrap: wrap; }
+  .phone .ph-hand > .chip-slot { flex: 1 1 120px; }
+  .phone .ph-plaques { grid-template-columns: 1fr 1fr; }
+  .phone .ph-top { grid-template-columns: 1fr auto; align-items: center; }
+  .phone .ph-status { flex-direction: column; align-items: flex-end; gap: 3px; }
+  .phone .ph-status .ph-day { font-size: 13px; }
+  .phone .ph-home > .chip-slot { flex-basis: 150px; }
+}
+/* Tablets held upright get the same layout, with bigger chips. */
+@media (min-width: 600px) and (orientation: portrait) {
+  .table-root.phone { font-size: 15px; }
+  .phone .chip { min-height: 52px; }
+  .phone .chip-art { flex-basis: 40px; }
+  .phone .chip-engaged { width: 40px; }
+  .phone .chip-name { font-size: 14px; }
+  .phone .chip-line { font-size: 13px; }
+  .phone .chip-att { font-size: 12px; }
+  .phone .ph-home > .chip-slot, .phone .ph-hand > .chip-slot { flex-basis: 190px; }
+  .phone .ph-loc-name { font-size: 19px; }
+  .phone .ph-city { gap: 8px; }
+  .phone .ph-loc { padding: 6px; gap: 6px; }
+}
+/* "Plays best on a computer or tablet" (phone.ts PhoneNotice), in the lobby and at the table. */
+.phone-notice { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.4;
+  background: rgba(209,169,84,.12); border: 1px solid var(--brass-dim); color: #f0d79a; }
+.ph-felt .phone-notice { margin: 0; }
+.phone-notice button { flex: none; padding: 0 8px; line-height: 22px; background: transparent; border-color: var(--brass-dim); color: #f0d79a; }
+/* ═════ end of PHONE LAYOUT ═════ */
