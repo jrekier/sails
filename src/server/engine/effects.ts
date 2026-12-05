@@ -11,7 +11,7 @@
 // has left play, effects on it are skipped and the rest still happens.
 // ─────────────────────────────────────────────────────────────
 import type { Game } from '../Game.ts';
-import { isBrute, isCharacter, isLeader, isOffhand, slotOf, stat, type CardInstance } from '../rules/stats.ts';
+import { hasKeyword, isBrute, isCharacter, isLeader, isOffhand, slotOf, stat, type CardInstance } from '../rules/stats.ts';
 import { checkAssassination } from '../rules/flow.ts';
 import { happen } from './events.ts';
 import { addLasting, allMods, cannot, modsOf } from './modifiers.ts';
@@ -19,6 +19,7 @@ import { pickCards, type Proc } from './proc.ts';
 import { scriptFor } from './registry.ts';
 import type { Ctx, Mod, Until, Where } from './types.ts';
 import type { LocationId, StatName } from '../../shared/types.ts';
+import { isRaiderSeat, raidersDiscard } from '../siege.ts';
 
 type Src = Ctx | null;
 const inPlay = (g: Game, c: CardInstance) => g.whereIs(c) !== null;
@@ -33,6 +34,8 @@ export const adjacent = (a: Where, b: Where) => a === 'home' ? b !== 'home' : b 
 export function* move(g: Game, c: CardInstance, to: Where, source: Src, opts: { log?: string } = {}): Proc<boolean> {
   const from = g.whereIs(c);
   if (!from || from === to) return false;
+  // City Under Siege: "Raiders do not have a Home, and therefore any part of an ability that would move a Raider Home is cancelled."
+  if (to === 'home' && isRaiderSeat(g, c.controller)) { g.addLog(`${c.def.name} has no Home to go to: the Raiders stay in the City.`); return false; }
   if (cannot(g, 'move', c) || (to === 'home' && cannot(g, 'moveHome', c))
     || modsOf(g, 'protect').some((m) => (m.what === 'move' || (m.what === 'moveHome' && to === 'home')) && m.applies(c, source))) { g.addLog(`${c.def.name} cannot be moved.`); return false; }
   return yield* happen(g, { type: 'move', card: c, from, to, source }, () => {
@@ -94,7 +97,8 @@ export function* destroy(g: Game, c: CardInstance, source: Src): Proc<boolean> {
       g.duel.pools[c.uuid] = 0;
       if (c === g.duel.challenger || c === g.duel.target) g.duel.destroyed.push(c.uuid); // "a duel where your adversary was destroyed"
     }
-    if (isCharacter(c) && !isBrute(c)) yield* sendToLocker(g, c, source);
+    // Brutes, and Raiders with Brute Squad ("goes to the discard pile when destroyed"), go to the discard pile.
+    if (isCharacter(c) && !isBrute(c) && !hasKeyword(c.def, 'Brute Squad')) yield* sendToLocker(g, c, source);
     else yield* discardFromPlay(g, c, source);
   });
   if (ok && wasLeader) checkAssassination(g);
@@ -120,6 +124,8 @@ export function* draw(g: Game, player: string, n: number, source: Src): Proc<num
 /** The player discards n cards of their choice (or at random). Returns the discarded cards. */
 export function* discardFromHand(g: Game, player: string, n: number, source: Src, opts: { random?: boolean; chooser?: string; filter?: (c: CardInstance) => boolean } = {}): Proc<CardInstance[]> {
   const p = g.player(player)!;
+  // City Under Siege: the Raiders have no hand; the top Siege card is revealed and sunk or returned instead.
+  if (isRaiderSeat(g, player)) return yield* raidersDiscard(g, n);
   const pool = p.zones.hand.filter(opts.filter ?? (() => true));
   const k = Math.min(n, pool.length);
   if (!k) return [];
@@ -200,6 +206,7 @@ export function* collectRenown(g: Game, player: string, loc: LocationId, n: numb
 export const lockedFor = (g: Game, loc: LocationId) => modsOf(g, 'keepControl').find((m) => m.location === loc && g.location(loc)!.controller === m.player && m.active())?.player ?? null;
 
 export function* claim(g: Game, loc: LocationId, player: string, source: Src): Proc<boolean> {
+  if (isRaiderSeat(g, player)) { g.addLog('The Raiders cannot control locations.'); return false; }
   if (!canControl(g, loc)) { g.addLog(`${g.location(loc)!.name} cannot be controlled.`); return false; }
   const keeper = lockedFor(g, loc);
   if (keeper && keeper !== player) { g.addLog(`${g.player(keeper)!.name} cannot lose control of ${g.location(loc)!.name}.`); return false; }

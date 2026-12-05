@@ -16,12 +16,14 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import { Game } from './Game.ts';
-import { CARD_SOURCE, SAMPLE_DECKS, registerCards } from './cards.ts';
+import { CARD_SOURCE, SAMPLE_DECKS, SIEGE, registerCards, siegeCityDeck } from './cards.ts';
+import { RAIDERS_NAME, raidersDeck, raidersIdFor } from './siege.ts';
 import { fetchDeck } from './sailsdb.ts';
 import { botHasTurn, botStep } from './bot.ts';
 import { forget, restoreAll, track } from './store.ts';
 import { publicId } from './identity.ts';
 import { Tutorial, tutorialAvailable, tutorialSetup } from './tutorial.ts';
+import { siegeTutorialSetup } from './tutorial-siege.ts';
 import type { DeckList, GameAction, LobbyGame } from '../shared/types.ts';
 
 /** A deck choice from the lobby: a starter deck number, or a SailsDB link. */
@@ -61,7 +63,8 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 /** What kind of game this is, for the lobby. Practice games belong to one person. */
-const modeOf = (g: Game): LobbyGame['mode'] => (g.tutorial ? 'tutorial' : g.botId ? 'bot' : g.hotseatOwner ? 'hotseat' : 'friend');
+const modeOf = (g: Game): LobbyGame['mode'] => (g.tutorial ? 'tutorial' : g.siege ? 'siege' : g.botId ? 'bot' : g.hotseatOwner ? 'hotseat' : 'friend');
+// (A City Under Siege tutorial is a 'tutorial' in the lobby list.)
 
 const lobbyList = (): LobbyGame[] => [...games.values()].map((g) => ({
   id: g.id, host: g.host, players: g.players.map((p) => p.name), started: g.started, watching: g.watchers.length,
@@ -70,7 +73,7 @@ const lobbyList = (): LobbyGame[] => [...games.values()].map((g) => ({
 }));
 
 /** The people who own a game: its players, minus the bot and a hotseat's second seat. */
-const ownersOf = (g: Game) => g.players.map((p) => p.id).filter((id) => id !== g.botId && id !== `${g.hotseatOwner}:2`);
+const ownersOf = (g: Game) => g.players.map((p) => p.id).filter((id) => id !== g.botId && id !== `${g.hotseatOwner}:2` && id !== g.siege?.raiders);
 
 /**
  * Delete a game for good: from memory, from disk, and from everyone's screen.
@@ -283,11 +286,47 @@ io.on('connection', (socket: Socket) => {
     io.emit('lobby:list', lobbyList());
   });
 
+  // City Under Siege, the solo mode (siege.ts): you against Captain Reis and the Siege deck.
+  on('lobby:siege', async (arg: unknown) => {
+    if (!SIEGE) return socket.emit('error:message', 'The Siege cards are missing on this server (data/siege.json).');
+    const name = str(obj(arg).name, 30);
+    const difficulty = Math.min(6, Math.max(1, Math.floor(Number(obj(arg).difficulty) || 1)));
+    if (!canCreate()) return;
+    const list = await resolveDeck(deckChoice(obj(arg).deck));
+    if (!list || !canCreate()) return;
+    const game = new Game(name || 'Anonymous', { cityDeck: siegeCityDeck(), siege: { difficulty } });
+    games.set(game.id, game);
+    track(game); // after the siege setting, which the saved header records
+    game.addPlayer(playerId, name || 'Anonymous', list);
+    game.addPlayer(raidersIdFor(game.id), RAIDERS_NAME, raidersDeck(difficulty));
+    leaveTables(game.id); // one table at a time
+    socket.join(game.id);
+    broadcast(game);
+    io.emit('lobby:list', lobbyList());
+  });
+
   // The tutorial: a guided first Day against a scripted bot, with stacked decks (tutorial.ts).
   on('lobby:tutorial', (arg: unknown) => {
     if (!tutorialAvailable()) return socket.emit('error:message', 'The tutorial needs the real cards from SailsDB (npm run import-cards).');
     if (!canCreate()) return;
     const who = str(obj(arg).name, 30) || 'Captain';
+    // The City Under Siege tutorial (tutorial-siege.ts): a first Day of the solo mode, against the Raiders.
+    if (obj(arg).kind === 'siege') {
+      if (!SIEGE) return socket.emit('error:message', 'The Siege cards are missing on this server (data/siege.json).');
+      const { learner, raiders, cityDeck } = siegeTutorialSetup();
+      const game = new Game(who, { cityDeck, stacked: true, siege: { difficulty: 1 } });
+      games.set(game.id, game);
+      game.tutorial = new Tutorial(playerId, raidersIdFor(game.id), 'siege');
+      track(game); // after the siege and tutorial settings, which the saved header records
+      game.addLog('🎓 City Under Siege tutorial: follow the guide at the top right.');
+      game.addPlayer(playerId, who, learner);
+      game.addPlayer(raidersIdFor(game.id), RAIDERS_NAME, raiders);
+      leaveTables(game.id);
+      socket.join(game.id);
+      broadcast(game);
+      io.emit('lobby:list', lobbyList());
+      return;
+    }
     const { learner, bot, cityDeck } = tutorialSetup();
     const game = new Game(who, { cityDeck, stacked: true });
     games.set(game.id, game);
@@ -318,7 +357,7 @@ io.on('connection', (socket: Socket) => {
     const game = games.get(str(obj(arg).gameId, 100));
     if (!game) return socket.emit('error:message', 'That game no longer exists');
     // Bot, hotseat and tutorial games belong to one person: nobody else can sit down.
-    if (game.botId || game.hotseatOwner) return socket.emit('error:message', 'That is a practice game: you can only watch it.');
+    if (game.botId || game.hotseatOwner || game.siege) return socket.emit('error:message', 'That is a practice game: you can only watch it.');
     const list = await resolveDeck(deckChoice(obj(arg).deck));
     if (list) join(game, str(obj(arg).name, 30), list);
   });

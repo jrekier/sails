@@ -27,6 +27,13 @@
 //    you see what it does right after reading about it. When the guide
 //    finishes (or you skip it), the normal bot takes over for Days 2–5.
 //
+// TWO TUTORIALS share this guide (Tutorial.kind): 'basic', the first Day
+// against Odette (STEPS below), and 'siege', a first Day of City Under
+// Siege, the solo mode (tutorial-siege.ts). The siege one has no bot: the
+// Raiders follow the Siege deck, and a step may put chosen Siege cards on
+// top of that deck when it begins (`stack`), so the Raids teach the right
+// lesson at the right moment.
+//
 // Saving: the guide's progress isn't saved separately. It is a function of
 // the journal (every "Next" is a 'tutorial' action, and every step's `done`
 // is re-checked after each replayed action), so a restored game comes back
@@ -36,6 +43,10 @@ import type { Game, CardInstance, Prompt } from './Game.ts';
 import { ALL_CARDS, CITY_DECK, SAMPLE_DECKS } from './cards.ts';
 import { stat } from './rules/stats.ts';
 import type { AvailableAction, DeckList, GameAction, HDAction, TutorialView } from '../shared/types.ts';
+import { SIEGE_STEPS } from './tutorial-siege.ts';
+
+/** Which tutorial: the first Day against Odette, or a first Day of City Under Siege. */
+export type TutorialKind = 'basic' | 'siege';
 
 // ── The cards ────────────────────────────────────────────────
 
@@ -98,7 +109,7 @@ export function tutorialSetup(): { learner: DeckList; bot: DeckList; cityDeck: s
 // ── The guide ────────────────────────────────────────────────
 
 type Text = string | ((g: Game, t: Tutorial) => string);
-interface Step {
+export interface Step {
   title: string;
   text: Text;
   /** Explanation: wait for the learner to press this button. */
@@ -113,16 +124,24 @@ interface Step {
   allowRespond?: (p: Prompt, choice: string, uuids: string[], g: Game, t: Tutorial) => string | null;
   /** What glows on screen. */
   glow?: (g: Game, t: Tutorial) => (string | undefined)[];
+  /**
+   * City Under Siege: when this step begins, these Siege cards (by name, first = top) are taken from the Siege
+   * deck or its discard pile and put on top of the Siege deck, so the next Raids are the ones the lesson needs.
+   */
+  stack?: string[];
 }
 
 export class Tutorial {
-  /** Index into STEPS. */
+  /** Index into this tutorial's steps. */
   step = 0;
   /** False once the guide is finished or skipped: from then on it's a normal game against the bot. */
   active = true;
   readonly manualRefused = 'The manual tools are off during the tutorial. (Skip the tutorial to use them.)';
 
-  constructor(readonly learner: string, readonly bot: string) {}
+  /** `bot`: the opponent's seat (the bot, or in a siege tutorial the Raiders). */
+  constructor(readonly learner: string, readonly bot: string, readonly kind: TutorialKind = 'basic') {}
+
+  get steps(): Step[] { return this.kind === 'siege' ? SIEGE_STEPS : STEPS; }
 
   // ── Finding cards ──
   /** A card by name, wherever it is, among the cards a player owns (or the City's, with owner null). */
@@ -145,7 +164,21 @@ export class Tutorial {
   /** The learner's current question, if any. */
   ask = (g: Game) => g.promptFor(this.learner);
 
-  get current(): Step { return STEPS[Math.min(this.step, STEPS.length - 1)]; }
+  get current(): Step { return this.steps[Math.min(this.step, this.steps.length - 1)]; }
+
+  /** A step begins: stack the Siege cards it asks for (see Step.stack). */
+  private enter(g: Game) {
+    const names = this.current.stack;
+    if (!names?.length || !this.active) return;
+    const raiders = g.player(this.bot);
+    if (!raiders) return;
+    for (const name of [...names].reverse()) {
+      const c = [...raiders.zones.factionDeck, ...raiders.zones.discard].find((x) => x.def.name === name);
+      if (!c) continue;
+      g.detach(c);
+      raiders.zones.factionDeck.unshift(c);
+    }
+  }
 
   // ── Called by Game ──
 
@@ -153,23 +186,27 @@ export class Tutorial {
   update(g: Game) {
     while (this.active && this.current.done?.(g, this)) {
       this.step++;
-      if (this.step >= STEPS.length) this.finish(g);
+      if (this.step >= this.steps.length) this.finish(g);
+      else this.enter(g);
     }
   }
 
   /** The guide's own buttons. */
   command(g: Game, cmd: 'next' | 'skip'): string | null {
-    if (cmd === 'skip') { g.addLog('🎓 The tutorial is skipped: play on freely against the bot.'); this.active = false; return null; }
+    if (cmd === 'skip') { g.addLog(`🎓 The tutorial is skipped: play on freely against ${this.kind === 'siege' ? 'the Raiders' : 'the bot'}.`); this.active = false; return null; }
     if (!this.current.next) return 'The guide is waiting for you to do what it asks.';
     this.step++;
-    if (this.step >= STEPS.length) this.finish(g);
+    if (this.step >= this.steps.length) this.finish(g);
+    else this.enter(g);
     return null;
   }
 
   private finish(g: Game) {
     this.active = false;
-    this.step = STEPS.length - 1;
-    g.addLog('🎓 Tutorial complete! The bot now plays for real. Good luck, Captain.');
+    this.step = this.steps.length - 1;
+    g.addLog(this.kind === 'siege'
+      ? '🎓 Tutorial complete! The siege goes on: hold the City until the end of Day 5. Good luck, Captain.'
+      : '🎓 Tutorial complete! The bot now plays for real. Good luck, Captain.');
   }
 
   /** May the learner take this High Drama action now? */
@@ -198,7 +235,7 @@ export class Tutorial {
     if (!this.active) return null;
     const s = this.current;
     return {
-      step: this.step + 1, total: STEPS.length, title: s.title,
+      step: this.step + 1, total: this.steps.length, title: s.title,
       text: typeof s.text === 'function' ? s.text(g, this) : s.text,
       glow: (s.glow?.(g, this) ?? []).filter((x): x is string => !!x),
       next: s.next ?? null,
@@ -213,7 +250,7 @@ export class Tutorial {
 
   /** The bot's next move during the tutorial (null: let the normal bot decide). */
   botMove(g: Game): GameAction | null {
-    if (!this.active) return null;
+    if (!this.active || this.kind !== 'basic') return null; // the siege tutorial has no bot
     const p = g.promptFor(this.bot);
     const reply = (choice: string, uuids: string[] = []): GameAction => ({ type: 'respond', promptId: p!.id, choice, uuids });
     if (p) {
@@ -253,13 +290,13 @@ export class Tutorial {
 
 // ── Small helpers for the steps ──────────────────────────────
 
-const isMove = (a: HDAction, who: CardInstance | undefined, to: string) => a.kind === 'move' && a.performer === who?.uuid && a.to === to;
-const at = (g: Game, c: CardInstance | undefined, where: string) => !!c && g.whereIs(c) === where;
-const prompted = (t: Tutorial, g: Game, title: string) => !!t.ask(g)?.title.startsWith(title);
-const n = (x: number, one: string, many = `${one}s`) => `${x} ${x === 1 ? one : many}`;
+export const isMove = (a: HDAction, who: CardInstance | undefined, to: string) => a.kind === 'move' && a.performer === who?.uuid && a.to === to;
+export const at = (g: Game, c: CardInstance | undefined, where: string) => !!c && g.whereIs(c) === where;
+export const prompted = (t: Tutorial, g: Game, title: string) => !!t.ask(g)?.title.startsWith(title);
+export const n = (x: number, one: string, many = `${one}s`) => `${x} ${x === 1 ? one : many}`;
 
 /** Describe one round of the duel from its record (DuelExchange). */
-function roundText(g: Game, i: number): string {
+export function roundText(g: Game, i: number): string {
   const d = g.duel;
   const h = d?.history[i];
   if (!d || !h) return '';

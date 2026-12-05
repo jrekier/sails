@@ -9,6 +9,7 @@ import './characters.ts'; // characters, most-played first
 import './risks.ts';      // Risks, most-played first
 import './attachments.ts'; // attachments, most-played first
 import './characters-more.ts'; // the remaining characters, old City Mercenaries and events
+import './siege.ts';           // City Under Siege (solo mode): Captain Reis, her Scythe and the Siege cards
 
 // Practice decks prefer scripted cards (fully, then partly automated), then vanilla ones, so a
 // practice game shows the engine at work.

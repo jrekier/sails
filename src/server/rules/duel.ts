@@ -37,6 +37,7 @@ import { abilitiesOf, canUse, newCtx, useAbility } from '../engine/abilities.ts'
 import { allMods, cannot, expire, modsOf } from '../engine/modifiers.ts';
 import type { Ability, Ctx, Mod } from '../engine/types.ts';
 import type { DuelExchange, StatName } from '../../shared/types.ts';
+import { isRaiderSeat, raiderIntervener } from '../siege.ts';
 
 export interface Played { uuid: string; riposte: number; parry: number; thrust: number; lethal: boolean }
 
@@ -191,7 +192,11 @@ export function* challenge(g: Game, challenger: CardInstance, target: CardInstan
   // A card already made someone intervene (Heroic Intervention): no question to ask.
   const forced = d.forcedIntervener && d.forcedIntervener.controller === owner.id && g.whereIs(d.forcedIntervener) === where && d.forcedIntervener !== d.target
     ? d.forcedIntervener : null;
-  const a = forced ? { choice: 'intervene', uuids: [forced.uuid] } : yield* ask({
+  // City Under Siege: "Raiders always accept challenges." A Raider with Brute Squad (or Jemy) may have to intervene.
+  const raiders = !forced && isRaiderSeat(g, owner.id);
+  const stepIn = raiders ? yield* raiderIntervener(g, d.target, interveners) : null;
+  if (raiders && !stepIn) g.addLog(`The Raiders always accept challenges.`);
+  const a = forced ? { choice: 'intervene', uuids: [forced.uuid] } : raiders ? (stepIn ? { choice: 'intervene', uuids: [stepIn.uuid] } : { choice: 'accept', uuids: [] as string[] }) : yield* ask({
     player: owner.id,
     title: `${challenger.def.name} challenges ${d.target.def.name}`,
     text: `<b>Accept</b>: duel. ${d.target.def.name} starts with ${n} threat and must play a card first.<br>`
@@ -222,7 +227,7 @@ export function* challenge(g: Game, challenger: CardInstance, target: CardInstan
     return refused ? 'refused' : 'fizzled';
   }
   if (a.choice === 'intervene') {
-    const c = forced ?? interveners.find((x) => x.uuid === a.uuids[0])!;
+    const c = forced ?? stepIn ?? interveners.find((x) => x.uuid === a.uuids[0])!;
     yield* happen(g, { type: 'intervene', card: c, source, data: { challenger, original: d.target } }, function* () {
       const instead = interveneMod(c).map((m) => m.engageInstead?.(c)).find(Boolean);
       if (c.engaged) { const m = engagedOk(c); if (m?.oncePerDay) g.usedDay.add(m.oncePerDay); }
@@ -277,7 +282,10 @@ function* round(g: Game, d: Duel): Proc {
   const canGamble = () => !d.noGamble[me.uuid] && d.gambles[me.uuid] < finesse && (p.zones.factionDeck.length + p.zones.discard.length) > 0;
   const mustPlay = d.round === 1 && (playable.length > 0 || canGamble());
   const adv = adversaryOf(d, me);
-  const a = forced ? { choice: 'forced', uuids: [] as string[] } : yield* ask({
+  // City Under Siege: "During duels, Raiders only play combat cards by gambling… When a Raider has reached their
+  // maximum number of gambles (limited to their [Fin]), they can no longer gamble and take all threat as wounds."
+  const raider = isRaiderSeat(g, p.id);
+  const a = forced ? { choice: 'forced', uuids: [] as string[] } : raider ? { choice: canGamble() ? 'gamble' : 'skip', uuids: [] as string[] } : yield* ask({
     player: p.id,
     title: `Duel round ${d.round}: ${me.def.name}`,
     text: `Threat on ${me.def.name}: <b>${d.pools[me.uuid]}</b> · on ${adv.def.name}: <b>${d.pools[adv.uuid] ?? 0}</b>.<br>`
@@ -299,7 +307,7 @@ function* round(g: Game, d: Duel): Proc {
 
   let card: CardInstance | null = null;
   if (forced) { card = forced.card; g.relocate(card, p.zones.duelingLine); card.engaged = false; g.addLog(`${me.def.name} plays ${card.def.name} as their combat card.`); }
-  else if (a.choice === 'skip') g.addLog(`${me.def.name} plays no card.`);
+  else if (a.choice === 'skip') g.addLog(raider ? `${me.def.name} cannot gamble any more and takes the threat.` : `${me.def.name} plays no card.`);
   else if (a.choice === 'gamble') card = yield* gamble(g, d, me);
   else { card = playable.find((x) => x.uuid === a.uuids[0])!; g.relocate(card, p.zones.duelingLine); }
 
@@ -361,12 +369,13 @@ function* round(g: Game, d: Duel): Proc {
 export function* gamble(g: Game, d: Duel, me: CardInstance, opts: { free?: boolean } = {}): Proc<CardInstance | null> {
   const p = g.player(me.controller)!;
   const extra = allMods(g).filter((m): m is Extract<Mod, { kind: 'gambleExtra' }> => m.kind === 'gambleExtra' && m.applies(me)).reduce((s, m) => s + m.n, 0);
-  const n = Math.max(1, 2 + extra + (d.revealMod[me.uuid] ?? 0)); // always at least one card
+  // Always at least one card. A Raider reveals exactly one: "The amount of cards they reveal by gambling can never be increased or reduced."
+  const n = isRaiderSeat(g, p.id) ? 1 : Math.max(1, 2 + extra + (d.revealMod[me.uuid] ?? 0));
   if (p.zones.factionDeck.length < n) g.reshuffleDiscard(p);
   // Devil Jonah's Bones: the gambler may reveal from the bottom of the deck instead. Then the
   // cards not played "sink" to the top, the far end from where they came. (The gambler decides,
   // even when someone else chooses the card to play.)
-  const fromBottom = modsOf(g, 'gambleFromBottom').some((m) => m.applies(me)) && p.zones.factionDeck.length > 0
+  const fromBottom = !isRaiderSeat(g, p.id) && modsOf(g, 'gambleFromBottom').some((m) => m.applies(me)) && p.zones.factionDeck.length > 0
     && (yield* confirm(g, p.id, `Gamble with ${me.def.name}: reveal from the bottom of your Faction Deck?`,
       "Devil Jonah's Bones: if you do, the cards you don't play sink to the top of the deck.", 'From the bottom', 'From the top'));
   const top = fromBottom ? p.zones.factionDeck.slice(-n).reverse() : p.zones.factionDeck.slice(0, n);
@@ -446,6 +455,7 @@ function duelAbilities(g: Game, d: Duel, me: CardInstance, card: CardInstance, u
 function* techniquesAndManeuvers(g: Game, d: Duel, me: CardInstance, card: CardInstance): Proc {
   d.stage = 'resolve';
   const p = g.player(me.controller)!;
+  if (isRaiderSeat(g, p.id)) return; // Raiders have no Techniques or Maneuvers to choose: their card just resolves
   let usedT = false, usedM = false;
   for (;;) {
     if (g.duel !== d || !inPlay(g, me)) return;   // a Technique's cost may have destroyed the participant

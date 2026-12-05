@@ -268,6 +268,12 @@ export interface CardScript {
   whenDiscarded?: (g: Game, self: CardInstance) => boolean;
   /** "This card can only be discarded if it has no Renown. (Even during Dusk.)" (Siren's Scream): stays at its location at Dusk. */
   staysAtDusk?: (g: Game, self: CardInstance) => boolean;
+  /**
+   * City Under Siege: the card's "Raid:" ability. It resolves when the card is turned over from the top of the
+   * Siege deck to Raid (src/server/siege.ts), never while the card is in play. `ctx.self` is the card,
+   * `ctx.player` the Raiders.
+   */
+  raid?: { label: string; effect: (ctx: Ctx) => Proc };
 }
 
 /** Which hand cards may be spent on a cost, and which count as Wealth (worth 2, then The Locker). */

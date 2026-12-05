@@ -8,7 +8,7 @@ A guided tour of the code, in the order you'd want to read it.
 npm install
 npm run dev        # open http://localhost:5173 in two browser windows (one private) to play yourself
 npm run import-cards   # download the real cards from SailsDB (needs internet)
-npm test           # about 400 checks across 8 test files, including 80 bot-vs-bot games
+npm test           # about 500 checks across 10 test files, including 80 bot-vs-bot games and 30 solo games
 ```
 
 For production: `npm run build && npm start`, then open http://localhost:3001.
@@ -64,6 +64,12 @@ This is the same design as Jigoku and Doomtown Online (the "throneteki" family).
 | `src/client/components/Coach.tsx` | The tutorial's guide panel, and the glow on what it points at. |
 | `src/client/phone.ts` | Is the screen phone-sized? Switches the Board to the phone layout (see *Playing on a phone*). |
 | `test/tutorial.ts` | Plays the tutorial as a learner would, checks the guide holds you to each lesson, and restores it from a save. |
+| `src/server/siege.ts` | **City Under Siege**, the solo mode: the Raiders' seat, the Siege deck, Raids, who performs and who is targeted, and the solo Dawn, High Drama and Plunder (see *City Under Siege* below). |
+| `src/server/cards/siege.ts` | The scripts of Captain Reis, her Scythe and the Siege cards. |
+| `data/siege.json` | The Siege cards, transcribed by hand from the card images (they aren't on SailsDB). Their art is in `src/client/public/siege/`. |
+| `test/siege.ts` | Exact solo-mode scenarios (Raids, priorities, victory conditions, Siege cards), a save replay, and 30 bot games. |
+| `src/server/tutorial-siege.ts` | **The City Under Siege tutorial**: a guided first Day of the solo mode (see *The tutorial*). |
+| `test/tutorial-siege.ts` | Plays the City Under Siege tutorial as a learner would, and restores it from a save. |
 | `docs/rulings.md` | Official rulings and our assumptions where the rulebook is silent, each pointing to the code that implements it. |
 | `test/engine.ts` | Exact scenarios for scripted cards and timing rules. |
 | `test/real-cards.ts` | Bots play complete games with every scripted card (a fuzz test). |
@@ -83,7 +89,7 @@ This is the same design as Jigoku and Doomtown Online (the "throneteki" family).
 
 ## Playing alone: practice modes
 
-The lobby has two ways to play without a friend:
+The lobby has two ways to play without a friend (plus the solo mode, *City Under Siege*, below):
 - **🤖 Practice vs bot**: a computer opponent (`src/server/bot.ts`). It is just another player: it reads the same prompts and the same list of legal actions a browser gets, and answers through `game.handleAction`. So it can't cheat, and it follows any rule change automatically. It has no lookahead: for each decision it gives every option a score with simple rules of thumb, and takes the best one.
   - **Planning**: the character that fits its crew best (Influence and Combat, plus a bonus for each character in play it shares a trait with, e.g. Musketeers), and a scheme with good Initiative and Panache.
   - **High Drama**, in order of preference: claim where it wins the pressure (most Renown first); challenge when the odds are good (more Combat, a target that can't afford to refuse, never risking its Leader, enough combat cards in hand); equip, recruit or use card Actions when it can spare the cards; move a character from Home to where it can win a claim, next to its friends and away from strong enemies; otherwise pass.
@@ -95,6 +101,56 @@ The lobby has two ways to play without a friend:
 - **⇄ Play both sides**: one browser controls both seats. The view switches by itself to whichever side has to act, and the **⇄ Play as…** button in the sidebar swaps by hand. Each side only sees its own hand, so look away if you want to be fair to yourself.
 
 Because the bot plays legal moves on its own, `test/practice.ts` uses it as a **stress test** (the smart bot): two bots play 40 complete games, and the test checks that every game finishes with a winner and never crashes or gets stuck.
+
+## City Under Siege (the solo mode)
+
+*Blood & Salt* (2026) came with a solo mode: you defend the City against Captain Reis and her Raiders. The lobby's **⚔ City Under Siege** panel starts one, with your deck and a difficulty from 1 (Squall) to 6 (Cataclysm). The difficulty picks which side of Reis's card is used (Scarlet Reaper or Penultimate Horror) and whether she carries her Scythe, Waning or Waxing (`SIEGE_DIFFICULTIES` in `types.ts`).
+
+**Where the rules come from.** Pine Box's 2-page rules insert, and the cards. The Siege cards aren't on SailsDB, so their text and stats were transcribed by hand from the card images into `data/siege.json` (December 2026). The images, shrunk to 500 px, are served by the app itself from `src/client/public/siege/`. That's why their art shows even where Pine Box's image host is blocked. Our readings of the gaps in the insert are in `docs/rulings.md`, *City Under Siege*.
+
+**The big idea: the Raiders are just the second player.** A solo game is a normal `Game` with `g.siege` set (`{ raiders, difficulty, pendingRaids }`). The Raiders sit in the second seat (`raiders:<game id>`, a name no browser can claim, see *Security*):
+- Their "deck" is Captain Reis plus the 30 Siege cards (three crews: Corsairs, No Quarter, Powder Keg).
+- At setup, Reis goes to The Docks instead of Home, with her Scythe if the difficulty says so (`siegeSetup`).
+- Because they are an ordinary opponent, every card that says "an opponent", "opposing", "enemy" already works against them.
+- What differs is a handful of branches, each marked in the code with "City Under Siege":
+  - `flow.ts` calls `siegeDawn`, `siegeHighDrama` and `siegePlunder`, and skips the Raiders in Planning and Dusk.
+  - `duel.ts`: the Raiders accept on their own and gamble exactly one card; Brute Squad and Jemy step in.
+  - `effects.ts`: no Home for Raiders, they can't claim, Brute Squad goes to the discard pile, and their "discards" come off the Siege deck.
+
+**Nobody plays the Raiders: the rules do, and you choose for them.** There is no bot. After each of your actions, `siegeHighDrama` makes the Raiders **Raid**: the top Siege card is discarded and its `raid` effect runs (a new field on `CardScript`, used only by Siege cards). The insert's priority rules are small functions in `siege.ts`:
+- `performingRaider`: en garde Raiders that can do it, then the highest Bearing.
+- `raiderTarget`: the characters they oppose, then most wounds, then the lowest Resolve.
+- `moveARaider` (in `cards/siege.ts`): the Raider must actually change location.
+
+When there's still a tie, the insert says to "Appeal to Drama", and "if the Raider player would ever be required to make a choice, choose for them". So `drama()` asks **you**, marked "⚔ Appeal to Drama". `Game.ask` also redirects any other question the engine addresses to the Raiders (ordering two Forced abilities…) to you, marked "⚔ For the Raiders".
+
+**Flagging.** "Flag a location" discards the top Siege card and reads the flag in its corner (`flag` in the card data): that's how Raids pick a location at random. "Add a Siege card" puts the top card at a location as if it were a City card, so "When this card is revealed" (Blood Moon's Portent) works.
+
+**Scripts are keyed by id.** The two sides of Reis share a name, and so do Julius Caligari the Raider and Julius Caligari the City Mercenary. Siege scripts are registered with `registerSiege(id, …)`, and `scriptFor` looks them up by id for cards whose `deck` is `'siege'`.
+
+**Saving** works as for any game: the header records the difficulty, and both joins (yours and the Raiders') are in the journal.
+
+**The board.** The Raiders' mat shows the Siege deck and discard pile (no Approach Deck, and "no Home" instead of a Home). Their plaque shows the difficulty, with no hand. The City Deck slot reads "City (aside)".
+
+**Tests** (`test/siege.ts`):
+- setup and difficulty;
+- one Raid per action, and none after the second pass;
+- Bearing and targeting priorities, with Appeal to Drama;
+- moving Raiders;
+- Raider duels (one card per gamble, out of gambles);
+- Brute Squad;
+- Reis's Forced abilities;
+- Plunder and all seven victory conditions;
+- the Raiders' Code;
+- several Siege cards;
+- an exact save replay;
+- 30 games with the practice bot defending.
+
+`test/practice.ts` also starts one over the network.
+
+**Learning it.** The siege panel's **🎓 Learn City Under Siege** button starts a guided first Day (see *The tutorial*, below).
+
+**What's left.** The practice bot is not a good defender: it doesn't know about Blockade or Pillage, so it loses almost every solo game. That only matters for the fuzz tests. Pine Box's article lists cards that do nothing in solo (Robbery, Borets, Objection!…); the deck picker doesn't flag them yet.
 
 ## The table layout
 
@@ -357,6 +413,7 @@ python3 scripts/survey/export_language.py  # → docs/card-language.csv
 - **One bad message crashed the whole server.** `lobby:create` sent with no data threw an error, and Node stops the process on an uncaught error, ending every game for everyone. Now every socket handler runs inside try/catch (the `on` helper in `index.ts`) and checks the shape of what it receives. Lesson: the server must treat everything a browser sends as possibly hostile, since anyone can send messages by hand, without our page.
 - **A test that failed one time in eight.** The save test's "carry on" game let bots play 100 decisions, and sometimes a bot won by then; a finished game isn't kept, so the restore returned nothing. It now tries again until it has a game still running.
 
+- **Siege cards leaking into normal games.** The Siege cards were added to the card list like any other, and two things built decks from "every card we know": the quick test decks (so Captain Reis became a Leader you could pick, and practice games crashed when her Forced looked for a Siege deck), and the fuzz test's "old City cards" (it shuffled Siege events into a normal City Deck). Now the quick decks skip `deck: 'siege'` cards, and the fuzz test only takes City cards. Lesson: a new kind of card needs its own deck tag, and every "all the cards" list should say which decks it wants.
 - **A server that wouldn't die.** The save test starts a server, kills it, and starts it again. Started with `npx tsx …`, `kill()` only stopped `npx`; the real server kept running, kept the port, and the second start never came up. Starting `node --import tsx …` directly fixes it. Lesson: know which process you are actually holding.
 
 - **A test helper that answered the wrong question.** `pickPerformer` answered any prompt whose title contained "performer", including "target an engaged character at your performer's location", so a test picked Ved'ma as the target. Lesson (again): match the exact question, not a word that may appear in others.
@@ -431,6 +488,24 @@ Three pieces make it work:
 
 **Saving.** The header records `stacked` and `tutorial: { learner, bot }`. The guide's progress isn't saved: every "Next" is a game action (`{ type: 'tutorial', cmd: 'next' }`) in the journal, and every `done` is re-checked after each replayed action, so a restored tutorial comes back at the same step.
 
+**The City Under Siege tutorial** (`tutorial-siege.ts`, December 2026). The same guide teaches the solo mode: `new Tutorial(learner, raiders, 'siege')` uses `SIEGE_STEPS` instead of `STEPS` (`Tutorial.kind`, saved in the header). It's 26 steps, a first Day at Squall difficulty, with you leading Kaspar again:
+- the Raiders, the win conditions, Siege cards and their flags;
+- Reis making landfall;
+- a Raid after every action;
+- Julius challenging Terrell (Raiders only gamble, one card at a time, up to their Finesse);
+- claiming against Blockade;
+- Jemy bringing Cutthroats;
+- Mary Galloway targeting Kaspar;
+- Kaspar duelling the Reavers (Brute Squad);
+- Blood Moon and Dread;
+- the solo Plunder and Dusk.
+
+There's no bot to script. Instead, the Siege deck is stacked, in two places:
+- `siegeTutorialSetup` fixes the three Dawn cards and Reis's flag.
+- Each action step lists the Siege cards its Raid needs (`Step.stack`), and the guide puts them on top of the deck when that step begins. Raiders' gambles come from the same deck, so a duel step stacks its gamble cards too (with a spare, so the Raid after the duel is right whether they gamble once or twice).
+
+The step changes happen inside `handleAction`, so a replay stacks the same way. `VERBOSE=1 npx tsx test/tutorial-siege.ts` prints every step.
+
 **Changing it.** To change a lesson, edit `STEPS` in `tutorial.ts` (and the bot's script if the bot's part changes), then run `VERBOSE=1 npx tsx test/tutorial.ts`: it plays the whole tutorial and prints every step's text as the learner would see it.
 
 ## Watching a game (spectators)
@@ -454,7 +529,7 @@ Games are kept until someone ends them (and saved across restarts), so a player 
 - **A refresh puts you back where you were, and only there.** The page remembers the table it's at in localStorage (`table`, set by every `game:state`, cleared by `game:left`) and sends it with `hello`. The server reopens that one table (`openTable` in `index.ts`). In the lobby there's nothing to remember, so a refresh stays in the lobby. (It used to rejoin *every* game you were in, and whichever answered last took over the screen.)
 - **⟵ Lobby keeps the game.** `game:leave` takes you back to the lobby; your opponent sees you as away. The lobby lists the game under **Your games** with **Resume** (`game:open`). One browser sits at one table at a time: opening a table leaves the others (`leaveTables`).
 - **Ending is explicit**, with one button whose meaning depends on the game (`game:end` on the server, `client/ending.ts` for the label):
-  - **End game**: a practice game (bot, both sides, tutorial) is deleted.
+  - **End game**: a practice game (bot, both sides, tutorial, City Under Siege) is deleted.
   - **Cancel game**: a game nobody has joined yet is deleted.
   - **Concede**: against a friend, the other player wins. It's a game action (`{ type: 'concede' }`), so the journal records it and a restored game ends the same way.
   - **Remove** (or **Clear the table** on the game-over panel): a finished game leaves your list. When every player has removed it, it's deleted. Finished games are also cleared away 2 hours after they end.
@@ -465,7 +540,7 @@ The lobby list (`LobbyGame`) now carries each game's player ids, mode, Day, phas
 
 Anyone on the internet can open the site, and anyone can send the server messages by hand, without our page. So the server trusts nothing a browser says. Checked in a security review on 4 Dec 2026, by attacking a running server with a script.
 
-- **Who you are.** Your browser keeps a random secret in localStorage. The server never shows it to anyone. Everywhere in the game you are a *public id*, a one-way hash of that secret (`identity.ts`). Opponents and spectators see the hash, and they can't work back from it to the secret. Bot ids (`bot:…`) and hotseat seats (`…:2`) can't be claimed, because every public id starts with `p_`.
+- **Who you are.** Your browser keeps a random secret in localStorage. The server never shows it to anyone. Everywhere in the game you are a *public id*, a one-way hash of that secret (`identity.ts`). Opponents and spectators see the hash, and they can't work back from it to the secret. Bot ids (`bot:…`), hotseat seats (`…:2`) and the Raiders' seat (`raiders:…`) can't be claimed, because every public id starts with `p_`.
 - **What you see.** `viewFor` filters the state for each viewer: no opponent's hand, no deck order, nothing facedown. The random seed never leaves the server.
 - **What you do.** Every action goes through the rules (`handleAction`), which check that it's yours and legal. Practice and tutorial games can only be watched, never joined.
 - **Malformed messages.** Every socket handler runs inside try/catch and checks what it receives, so a bug or a junk message gives that player an error message and never stops the server. Messages over 100 kB are refused.

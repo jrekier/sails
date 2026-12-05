@@ -27,7 +27,7 @@ export interface CardDef {
   name: string;
   title?: string;       // subtitle, e.g. "The Boar"
   type: CardType;
-  deck?: 'leader' | 'approach' | 'faction' | 'city'; // which deck it's built into
+  deck?: 'leader' | 'approach' | 'faction' | 'city' | 'siege'; // which deck it's built into (siege: City Under Siege, the solo mode)
   image?: string;       // URL of the card art (hosted by SailsDB / Pine Box)
   set?: string;
   illustrator?: string;
@@ -47,6 +47,10 @@ export interface CardDef {
   // scheme stats
   initiative?: Stat;
   panacheMod?: Stat;
+  // City Under Siege (solo mode, src/server/siege.ts)
+  bearing?: Stat;       // Raiders: who acts first (highest Bearing)
+  flag?: LocationId;    // Siege cards: the location their flag names ("Flag a location")
+  crew?: string;        // Siege cards: which crew they belong to (Corsairs, No Quarter, Powder Keg)
   // combat values on Faction Deck cards
   riposte?: Stat;
   parry?: Stat;
@@ -143,7 +147,25 @@ export interface GameView {
   winner: string | null;     // player id, or 'draw'
   watchers: string[];        // names of the spectators watching right now
   tutorial: TutorialView | null; // the guide's current step (tutorial games only, for the learner)
+  siege: SiegeView | null;   // City Under Siege (the solo mode): who the Raiders are, the difficulty
 }
+
+/** City Under Siege, the solo mode (src/server/siege.ts). */
+export interface SiegeView {
+  raiders: string;           // the Raiders' player id
+  difficulty: number;        // 1 (Squall) … 6 (Cataclysm)
+  label: string;             // "Squall", "Storm"…
+}
+
+/** The six difficulties of City Under Siege: which side of Captain Reis, and which side of her Scythe (if any). */
+export const SIEGE_DIFFICULTIES = [
+  { tier: 1, name: 'Squall', reis: 'Scarlet Reaper', scythe: null },
+  { tier: 2, name: 'Storm', reis: 'Scarlet Reaper', scythe: 'Waning' },
+  { tier: 3, name: 'Tempest', reis: 'Scarlet Reaper', scythe: 'Waxing' },
+  { tier: 4, name: 'Maelstrom', reis: 'Penultimate Horror', scythe: null },
+  { tier: 5, name: 'Hurricane', reis: 'Penultimate Horror', scythe: 'Waning' },
+  { tier: 6, name: 'Cataclysm', reis: 'Penultimate Horror', scythe: 'Waxing' },
+] as const;
 
 // ── The tutorial (a guided first game: src/server/tutorial.ts) ──
 
@@ -229,7 +251,7 @@ export interface LobbyGame {
   /** Players who have removed this finished game from their list. */
   closedBy: string[];
   /** A game against a friend, or a practice game that belongs to one person. */
-  mode: 'friend' | 'bot' | 'hotseat' | 'tutorial';
+  mode: 'friend' | 'bot' | 'hotseat' | 'tutorial' | 'siege';
   day: number; phase: Phase;
   /** Set when the game is over: the winner's name, or 'draw'. */
   winner: string | null;

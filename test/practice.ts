@@ -101,6 +101,31 @@ solo.s.emit('game:switchSeat', solo.st.game.id);
 await wait(200);
 check(solo.st.game.you !== before, 'The switch button changes sides');
 solo.s.disconnect();
+
+// City Under Siege (the solo mode): you against Captain Reis and the Siege deck
+const defender = connect('defender');
+await wait();
+defender.s.emit('lobby:siege', { name: 'Defender', deck: 0, difficulty: 3 });
+await wait(400);
+{
+  const g = defender.st.game;
+  const raiders = g?.players.find((p: any) => p.id === g.siege?.raiders);
+  check(!!g?.siege && g.siege.label === 'Tempest' && !!raiders, 'City Under Siege: the Raiders take the second seat (Tempest)');
+  check(g.locations.find((l: any) => l.id === 'docks').cards.some((c: any) => c.def?.name === 'Captain Reis' && c.attachments?.[0]?.def?.title === 'Waxing'), 'Captain Reis is at The Docks with her Scythe (Waxing)');
+  check(raiders.zones.factionDeck.every((c: any) => !c.def), 'the Siege deck stays hidden from you');
+  check(g.firstPlayer === g.you && g.prompt?.title.startsWith('Planning'), 'you are the First Player, choosing your approach');
+  answerApproach(defender);
+  for (let i = 0; i < 10 && defender.st.game.phase !== 'highDrama'; i++) {
+    const p = defender.st.game.prompt;
+    if (p) defender.s.emit('game:action', defender.st.game.id, { type: 'respond', promptId: p.id, choice: p.buttons.find((b: any) => b.primary)?.id ?? p.buttons[0].id, uuids: p.select ? p.select.uuids.slice(0, p.select.min) : [] });
+    await wait(200);
+  }
+  const before = defender.st.game.log.filter((l: any) => l.text.startsWith('⚔ Raid:')).length;
+  defender.s.emit('game:action', defender.st.game.id, { type: 'act', action: { kind: 'pass' } });
+  await wait(400);
+  check(defender.st.game.log.filter((l: any) => l.text.startsWith('⚔ Raid:')).length === before + 1, 'you pass: the Raiders Raid');
+}
+defender.s.disconnect();
 server.kill();
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll practice checks passed');

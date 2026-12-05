@@ -29,6 +29,7 @@ import { bindCard } from './engine/modifiers.ts';
 import { automationOf, scriptFor } from './engine/registry.ts';
 import './cards/index.ts'; // registers every card script
 import type { Tutorial } from './tutorial.ts';
+import { defender, difficultyOf, raidersIdFor, siegeSetup, type SiegeState } from './siege.ts';
 import {
   LOCATIONS, PHASES,
   type CardView, type DeckList, type GameAction, type GameView, type LocationId,
@@ -123,6 +124,11 @@ export class Game {
    * learner may do, explains each step, and scripts the bot. Null in every other game.
    */
   tutorial: Tutorial | null = null;
+  /**
+   * City Under Siege, the solo mode (siege.ts): the Raiders' seat and the difficulty. The Raiders are the
+   * second player; anything the rules would ask THEM is asked to the human instead (see ask()).
+   */
+  siege: SiegeState | null = null;
   /** Decks are dealt in the order given, not shuffled (the tutorial stacks them). */
   readonly stacked: boolean;
   /** Today's approach choices, per player. */
@@ -160,8 +166,9 @@ export class Game {
   /** While an extra turn with a required performer is being taken: that character's uuid. */
   turnPerformer: string | null = null;
 
-  constructor(readonly host: string, opts: { id?: string; seed?: string; cityDeck?: string[]; stacked?: boolean } = {}) {
+  constructor(readonly host: string, opts: { id?: string; seed?: string; cityDeck?: string[]; stacked?: boolean; siege?: { difficulty: number } } = {}) {
     this.id = opts.id ?? randomUUID().slice(0, 8);
+    if (opts.siege) this.siege = { raiders: raidersIdFor(this.id), difficulty: difficultyOf(opts.siege.difficulty).tier, pendingRaids: 0 };
     this.stacked = opts.stacked ?? false;
     this.seed = opts.seed ?? newSeed();
     this.rand = generator(this.seed);
@@ -212,7 +219,8 @@ export class Game {
     }
     this.cityDeck = this.cityDeckIds.map((id) => this.make(id, null));
     if (!this.stacked) shuffle(this.cityDeck);
-    this.addLog('Both captains have arrived. No one holds the First Player Token yet.');
+    if (this.siege) siegeSetup(this); // Reis to The Docks, her Scythe, you are the First Player
+    else this.addLog('Both captains have arrived. No one holds the First Player Token yet.');
     this.day = 1;
     this.start(flow.game(this));
   }
@@ -429,6 +437,8 @@ export class Game {
   // ── Prompts ────────────────────────────────────────────────
 
   ask(p: Omit<Prompt, 'id'>): void {
+    // City Under Siege: "If the Raider player would ever be required to make a choice, choose for them."
+    if (this.siege && p.player === this.siege.raiders) p = { ...p, player: defender(this).id, title: `⚔ For the Raiders: ${p.title}` };
     this.prompts = this.prompts.filter((x) => x.player !== p.player); // one question at a time per player
     this.prompts.push({ ...p, id: idFrom(this.rand, 8) });
   }
@@ -484,7 +494,8 @@ export class Game {
     if (p.zones.discard.length === 0) return;
     p.zones.factionDeck.push(...p.zones.discard); p.zones.discard = [];
     shuffle(p.zones.factionDeck);
-    this.addLog(`${p.name}'s Faction Deck ran out: their discard pile is shuffled into a new deck.`);
+    if (this.siege?.raiders === p.id) this.addLog('The Siege deck ran out: the Siege discard pile is shuffled into a new Siege deck.');
+    else this.addLog(`${p.name}'s Faction Deck ran out: their discard pile is shuffled into a new deck.`);
   }
 
   /** Send a card to the discard pile it belongs in (City cards → City discard). */
@@ -524,7 +535,7 @@ export class Game {
     const controller = c.controller;
     this.addLog(`💀 ${c.def.name} is destroyed.`);
     if (this.duel) this.duel.pools[c.uuid] = 0;
-    if (isBrute(c)) this.discard(c); else this.toLocker(c);
+    if (isBrute(c) || c.def.keywords?.includes('Brute Squad')) this.discard(c); else this.toLocker(c);
     if (wasLeader && controller) flow.checkAssassination(this);
   }
 
@@ -629,6 +640,7 @@ export class Game {
       actions: me ? this.tutorial?.filter(this, me.id, actions.available(this, me)) ?? actions.available(this, me) : [],
       watchers: this.watchers,
       tutorial: me && this.tutorial?.learner === me.id ? this.tutorial.view(this) : null,
+      siege: this.siege ? { raiders: this.siege.raiders, difficulty: this.siege.difficulty, label: difficultyOf(this.siege.difficulty).name } : null,
       duel: this.duel ? {
         challenger: this.duel.challenger.uuid, target: this.duel.target.uuid, stat: this.duel.stat, stage: this.duel.stage,
         round: this.duel.round, active: this.duel.active?.uuid ?? null, pools: this.duel.pools, gambles: this.duel.gambles,

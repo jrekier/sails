@@ -44,7 +44,9 @@ export interface Header {
   /** Decks dealt in order, not shuffled (tutorial games). */
   stacked?: boolean;
   /** A tutorial game: who the learner is (the guide's progress comes back by replaying the journal). */
-  tutorial?: { learner: string; bot: string };
+  tutorial?: { learner: string; bot: string; kind?: 'basic' | 'siege' };
+  /** City Under Siege (the solo mode): the difficulty. The Raiders' seat is re-created from the journal like any player. */
+  siege?: { difficulty: number };
 }
 
 /** A journal line as saved: a join also carries the card texts of that deck (it may come from SailsDB). */
@@ -64,7 +66,8 @@ export function track(game: Game) {
     v: 1, id: game.id, host: game.host, seed: game.seed, cityDeck: game.cityDeckIds,
     botId: game.botId, hotseatOwner: game.hotseatOwner, created: Date.now(),
     ...(game.stacked ? { stacked: true } : {}),
-    ...(game.tutorial ? { tutorial: { learner: game.tutorial.learner, bot: game.tutorial.bot } } : {}),
+    ...(game.tutorial ? { tutorial: { learner: game.tutorial.learner, bot: game.tutorial.bot, kind: game.tutorial.kind } } : {}),
+    ...(game.siege ? { siege: { difficulty: game.siege.difficulty } } : {}),
   };
   writeFileSync(fileOf(game.id), JSON.stringify(header) + '\n');
   game.recorder = (e) => save(game.id, e);
@@ -86,10 +89,10 @@ export function forget(id: string) {
 /** Rebuild one game from its journal. Returns the game, how many lines replayed, and whether it all fitted. */
 export function restore(header: Header, lines: Line[]): { game: Game; replayed: number; complete: boolean } {
   for (const l of lines) if (l.t === 'join' && l.cards) registerCards(l.cards);
-  const game = new Game(header.host, { id: header.id, seed: header.seed, cityDeck: header.cityDeck, stacked: header.stacked });
+  const game = new Game(header.host, { id: header.id, seed: header.seed, cityDeck: header.cityDeck, stacked: header.stacked, siege: header.siege });
   game.botId = header.botId;
   game.hotseatOwner = header.hotseatOwner;
-  if (header.tutorial) game.tutorial = new Tutorial(header.tutorial.learner, header.tutorial.bot);
+  if (header.tutorial) game.tutorial = new Tutorial(header.tutorial.learner, header.tutorial.bot, header.tutorial.kind ?? 'basic');
   let replayed = 0;
   for (const l of lines) {
     let err: string | null;

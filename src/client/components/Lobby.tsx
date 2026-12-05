@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { socket } from '../socket.ts';
-import type { LobbyGame } from '../../shared/types.ts';
+import { SIEGE_DIFFICULTIES, type LobbyGame } from '../../shared/types.ts';
 import { endLabel } from '../ending.ts';
 import { PHASE_LABEL } from './Board.tsx';
 import { PhoneNotice } from './PhoneNotice.tsx';
@@ -12,6 +12,7 @@ export function Lobby({ games, me, decks, source, status, tutorial }: {
   const [name, setName] = useState(localStorage.getItem('name') ?? '');
   const [deckIndex, setDeckIndex] = useState(0);
   const [link, setLink] = useState(localStorage.getItem('deckLink') ?? '');
+  const [difficulty, setDifficulty] = useState(Number(localStorage.getItem('siegeDifficulty') ?? 1) || 1);
   const remember = () => { localStorage.setItem('name', name); localStorage.setItem('deckLink', link); };
   // A pasted SailsDB link wins over the starter-deck dropdown.
   const deck = link.trim() ? link.trim() : deckIndex;
@@ -59,6 +60,31 @@ export function Lobby({ games, me, decks, source, status, tutorial }: {
           </button>
           <button disabled={!name || !!status} onClick={() => { remember(); socket.emit('lobby:solo', { name, deck, mode: 'hotseat' }); }}>
             ⇄ Play both sides
+          </button>
+        </div>
+      </div>
+
+      {/* City Under Siege: the solo mode from Blood & Salt (src/server/siege.ts). */}
+      <div className="panel siege-panel">
+        <div>
+          <b>⚔ City Under Siege</b>
+          <p className="muted">Solo mode from <i>Blood &amp; Salt</i>. Defend the City against Captain Reis and her Raiders: after each of your actions, they Raid. Your deck above, against the Siege deck.</p>
+        </div>
+        <label>Difficulty
+          <select value={difficulty} onChange={(e) => { setDifficulty(Number(e.target.value)); localStorage.setItem('siegeDifficulty', e.target.value); }}>
+            {SIEGE_DIFFICULTIES.map((d) => (
+              <option key={d.tier} value={d.tier}>{d.tier}. {d.name}: Reis, {d.reis}{d.scythe ? ` + Scythe (${d.scythe})` : ''}</option>
+            ))}
+          </select>
+        </label>
+        <div className="solo-buttons">
+          {tutorial && (
+            <button disabled={!!status} onClick={() => { remember(); socket.emit('lobby:tutorial', { name: name || 'Captain', kind: 'siege' }); }}>
+              🎓 Learn City Under Siege
+            </button>
+          )}
+          <button className="primary" disabled={!name || !!status} onClick={() => { remember(); socket.emit('lobby:siege', { name, deck, difficulty }); }}>
+            ⚔ Defend the City
           </button>
         </div>
       </div>
@@ -115,6 +141,7 @@ function describe(g: LobbyGame, me: string | null): string {
   if (g.mode === 'tutorial') return '🎓 Tutorial';
   if (g.mode === 'bot') return '🤖 Practice vs bot';
   if (g.mode === 'hotseat') return '⇄ Playing both sides';
+  if (g.mode === 'siege') return '⚔ City Under Siege';
   const opp = g.players.find((_, i) => g.playerIds[i] !== me);
   return opp ? `vs ${opp}` : 'Your table';
 }

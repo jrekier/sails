@@ -24,7 +24,7 @@ const scripted = [...ALL_CARDS.values()].filter((d) => d.deck === 'faction' && (
 const schemes = [...ALL_CARDS.values()].filter((d) => d.type === 'scheme' && scriptFor(d)).map((d) => d.id);
 // Approach decks get 5 random characters; the City Deck mixes in the old City Mercenaries and events.
 const characters = [...ALL_CARDS.values()].filter((d) => d.type === 'character' && d.deck === 'approach' && scriptFor(d)).map((d) => d.id);
-const oldCity = [...ALL_CARDS.values()].filter((d) => (d.type === 'mercenary' || d.type === 'event') && scriptFor(d) && !CITY_DECK.includes(d.id)).map((d) => d.id);
+const oldCity = [...ALL_CARDS.values()].filter((d) => d.deck === 'city' && (d.type === 'mercenary' || d.type === 'event') && scriptFor(d) && !CITY_DECK.includes(d.id)).map((d) => d.id);
 const currentCity = [...CITY_DECK];
 const shuffled = <T,>(xs: T[]) => [...xs].sort(() => Math.random() - 0.5);
 const deckFor = (base: DeckList): DeckList => {

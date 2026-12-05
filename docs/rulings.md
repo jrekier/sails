@@ -95,3 +95,39 @@ SailsDB only has abbreviated text for nine Risks. They are scripted from that te
 - **It's Personal:** only if your participant was wounded earlier in this duel.
 - **Roll the Bones:** see above.
 - **Elisabetta Bonora** (a character, not a Risk): her "Sorcerer Technique: -1[Thrust]" is read as "the adversary's next combat card has −1 Thrust".
+
+## City Under Siege (the solo mode, Blood & Salt)
+
+Source: Pine Box's 2-page rules insert *City Under Siege* (posted on the PBE Discord, 26 Mar 2026) and the Siege cards themselves (transcribed into `data/siege.json`). The insert says: "While most interactions are covered, there may sometimes be ambiguity… players should **Appeal To Drama**". Where the engine has to decide, these are our readings. Code: `src/server/siege.ts`, `src/server/cards/siege.ts`.
+
+**From the insert (implemented as written):**
+- The Raiders are a seat of their own: no hand, no Approach Deck, no Home. The Siege deck is their deck ("considered a player's deck for the purpose of any effects"); empty → shuffle the Siege discard pile.
+- Dawn: a Siege card on each location, The Docks first. Raiders enter en garde. Your City Deck is set aside and only used by card effects.
+- Planning: the Raiders choose nothing; you are always the First Player. Reis's Forced resolves at the end of Planning.
+- High Drama: after every action you take, Raid (discard the top Siege card, resolve its Raid). Two passes in a row end the Day, with no Raid after the second.
+- Performer: en garde Raiders, highest Bearing, then Appeal to Drama; a Raider that can't perform the Raid is skipped. Target: characters the Raider opposes, most wounds, then lowest Resolve, then Appeal to Drama. A moving Raider must change location; otherwise the next eligible Raider moves.
+- Duels: Raiders always accept, play only by gambling, reveal exactly one card, and gamble at most their Finesse times.
+- Plunder: Raiders take 1 Renown per Raider at each uncontrolled location (capped by the Renown there).
+- Victory: Pillage (7+ and the most; Raiders win ties), Blockade (no location controlled at Plunder), Execution (your Leader is destroyed), Undaunted (no winner at the end of Plunder on Day 5).
+- Raiders' Code: moving a Raider Home is cancelled; they stay in the City at Dusk (but go en garde); they can't control locations; discards reveal the top Siege card, which you sink or return.
+
+**Our readings (assumptions):**
+1. **Appeal to Drama = you choose.** "If the Raider player would ever be required to make a choice, choose for them." Every tie, and every question the rules would put to the Raiders, is asked to you; Raider questions are marked "⚔ For the Raiders" (`Game.ask`).
+2. **Who is a Raider:** every character the Raiders control. Deargh Kilgore is printed without the Raider trait (Villain - Mercenary - Highland Marches), but he plainly fights for Reis: without this, Bombardment would wound him and he could never perform a Raid.
+3. **Out of gambles:** "they can no longer gamble and take all threat as wounds" is read as playing no card that round: the threat becomes wounds the normal way, Restricted Hostilities included.
+4. **The Raid card is discarded first, then resolves.** So "Flag a location" in a Raid discards and reads the *next* card.
+5. **Extra actions** your cards grant ("take two more actions") are actions you take: the Raiders Raid after each of them.
+6. **Alec Mercer** ("After a player claims this location • Raid"): one extra Raid after the claiming action, before the usual one.
+7. **Moves by Raid abilities don't engage** (they are effects, not the Move action).
+8. **Raid choices the insert doesn't cover:**
+   - **Marauders** ("to an adjacent location with target character"): the character is chosen by the targeting rule among your characters at locations adjacent to the Raider, and the Raider moves there.
+   - **Deargh Kilgore** ("a location with more Renown"): if several qualify, the one with the most Renown, then Appeal to Drama.
+   - **Julius Caligari** ("the location with the most Renown"): ties are an Appeal to Drama.
+   - **Riant Gaucher:** if no Raider can move to the flagged location, nobody is wounded (the wound is for characters opposing the Raider that moved).
+   - **Mary Galloway:** an engaged target can't engage, so it suffers the wound.
+   - **Walk the Plank:** the target is moved to the flagged location, without engaging.
+9. **Reis's "a location with no Renown"** is chosen after she adds a Renown to her own location; if several have none, you choose; if none, nothing.
+10. **Reis's Scythe:** the "+2"/"+4" in the seal is a Resolve bonus (the other numbers are stat bonuses, as on other attachments). "Cannot be moved, destroyed, or sent to The Locker" is applied through the engine's `cannot` rules.
+11. **Raiders' discards:** if you choose to *return* a revealed card, the next discard would reveal the same card, so it stops there.
+12. **Blockade and Dominance** are checked at the start of Plunder (where the rulebook checks Dominance), Pillage and your Economic Victory after the Renown is collected.
+13. **The default City Deck** for a solo game is today's City Deck without its events and without Julius Caligari (20 cards with the 2026 City Update), as the insert allows.

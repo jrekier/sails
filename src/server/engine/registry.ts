@@ -27,7 +27,18 @@ export function register(name: string, script: CardScript, kind: 'card' | 'leade
   SCRIPTS.set(k, script);
 }
 
+/**
+ * Siege cards (City Under Siege) are keyed by their card id: the two sides of Captain Reis share a name,
+ * and so do "Julius Caligari" the Raider and Julius Caligari the City Mercenary.
+ */
+const SIEGE_SCRIPTS = new Map<string, CardScript>();
+export function registerSiege(id: string, script: CardScript) {
+  if (SIEGE_SCRIPTS.has(id)) throw new Error(`Siege script registered twice: ${id}`);
+  SIEGE_SCRIPTS.set(id, script);
+}
+
 export function scriptFor(def: CardDef): CardScript | undefined {
+  if (def.deck === 'siege') return SIEGE_SCRIPTS.get(def.id);
   if (def.type === 'leader') return SCRIPTS.get(keyOf(def.name, 'leader'));
   return SCRIPTS.get(keyOf(def.name, def.type)) ?? SCRIPTS.get(keyOf(def.name, 'card'));
 }

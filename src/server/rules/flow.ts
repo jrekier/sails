@@ -25,6 +25,7 @@ import { automationOf, scriptFor } from '../engine/registry.ts';
 import { newCtx } from '../engine/abilities.ts';
 import { perform } from './actions.ts';
 import { PHASES, type Phase } from '../../shared/types.ts';
+import { isRaiderSeat, siegeAssassination, siegeDawn, siegeHighDrama, siegePlunder, undaunted } from '../siege.ts';
 
 const LABEL: Record<string, string> = { dawn: 'Dawn', planning: 'Planning', highDrama: 'High Drama', plunder: 'Plunder', dusk: 'Dusk' };
 const CORE = ['docks', 'forums', 'bazaar'];
@@ -43,17 +44,18 @@ export function* game(g: Game, start: Phase = 'dawn'): Proc {
     g.addLog(`── Day ${g.day}: ${LABEL[phase]} ──`);
     yield* happen(g, { type: 'phaseStart', phase }, () => {});
     if (g.winner) return;
-    if (phase === 'dawn') yield* dawn(g);
+    // City Under Siege (siege.ts) changes Dawn, High Drama and Plunder; Planning and Dusk skip the Raiders.
+    if (phase === 'dawn') yield* (g.siege ? siegeDawn(g) : dawn(g));
     if (phase === 'planning') yield* planning(g);
-    if (phase === 'highDrama') yield* highDrama(g);
-    if (phase === 'plunder') { yield* plunder(g); if (g.winner) return; }
+    if (phase === 'highDrama') yield* (g.siege ? siegeHighDrama(g) : highDrama(g));
+    if (phase === 'plunder') { yield* (g.siege ? siegePlunder(g) : plunder(g)); if (g.winner) return; }
     if (phase === 'dusk') yield* dusk(g);
     if (g.winner) return;
     yield* happen(g, { type: 'phaseEnd', phase }, () => {});
     expire(g, 'phase');
     if (phase === 'dusk') {
       if (g.winner) return;
-      if (g.day >= 5) { fifthDay(g); return; }
+      if (g.day >= 5) { if (g.siege) undaunted(g); else fifthDay(g); return; }
       expire(g, 'day');
       g.usedDay.clear();
       g.dayLog = [];
@@ -79,8 +81,11 @@ function* dawn(g: Game): Proc {
 // ── Planning ─────────────────────────────────────────────────
 function* planning(g: Game): Proc {
   g.today = {};
+  // City Under Siege: "Raiders do not have an approach deck and will not muster a character or scheme."
+  const seats = g.players.filter((p) => !isRaiderSeat(g, p.id));
+  for (const p of g.players) g.today[p.id] = { scheme: null, character: null };
   // 1–2. Everyone secretly picks a scheme and a character, at the same time.
-  const specs = g.players.map((p) => {
+  const specs = seats.map((p) => {
     g.today[p.id] = { scheme: null, character: null };
     const choices = p.zones.approachDeck;
     const needScheme = choices.some((c) => c.def.type === 'scheme');
@@ -109,9 +114,10 @@ function* planning(g: Game): Proc {
   yield* askAll(specs);
 
   // 3. Reveal everything at once. 4. Initiative.
-  for (const p of g.players) for (const c of [g.today[p.id].scheme, g.today[p.id].character]) if (c) c.faceDown = false;
-  for (const p of g.players) g.addLog(`${p.name} reveals ${[g.today[p.id].scheme, g.today[p.id].character].filter(Boolean).map((c) => c!.def.name).join(' and ')}.`);
-  initiative(g);
+  for (const p of seats) for (const c of [g.today[p.id].scheme, g.today[p.id].character]) if (c) c.faceDown = false;
+  for (const p of seats) g.addLog(`${p.name} reveals ${[g.today[p.id].scheme, g.today[p.id].character].filter(Boolean).map((c) => c!.def.name).join(' and ')}.`);
+  if (g.siege) g.addLog(`${g.player(g.firstPlayer)?.name ?? 'You'} keeps the First Player Token (City Under Siege).`);
+  else initiative(g);
   // "When revealed" effects, in turn order.
   for (const id of order(g)) for (const c of [g.today[id].scheme, g.today[id].character]) if (c) yield* happen(g, { type: 'reveal', card: c, player: id }, () => {});
 
@@ -145,7 +151,7 @@ function* planning(g: Game): Proc {
   }
 
   // 7. Draw: Leader's Panache, modified by today's scheme.
-  for (const p of g.players) {
+  for (const p of seats) {
     const leader = g.leaderOf(p.id);
     const panache = Math.max(0, num(leader?.def.panache) + num(g.today[p.id].scheme?.def.panacheMod));
     p.panacheToday = panache;
@@ -288,6 +294,7 @@ function* dusk(g: Game): Proc {
   for (const loc of g.locations) {
     for (const c of [...loc.cards]) {
       if (!c.controller || !isCharacter(c)) continue;
+      if (isRaiderSeat(g, c.controller)) continue; // the Raiders have no Home: they stay in the City
       if (cannot(g, 'moveHomeAtDusk', c)) { g.addLog(`${c.def.name} stays at ${loc.name} tonight.`); continue; }
       yield* move(g, c, 'home', null, { log: `${c.def.name} returns Home.` });
       if (g.winner) return;
@@ -319,7 +326,7 @@ function* dusk(g: Game): Proc {
   }
   g.addLog('Locations are uncontrolled, everyone returns Home en garde, leftover City cards are discarded and schemes go to The Locker. (Renown on locations stays.)');
   // e. Discard down to the Leader's UNMODIFIED Panache.
-  const over = g.players.map((p) => ({ p, limit: num(g.leaderOf(p.id)?.def.panache) })).filter(({ p, limit }) => p.zones.hand.length > limit);
+  const over = g.players.filter((p) => !isRaiderSeat(g, p.id)).map((p) => ({ p, limit: num(g.leaderOf(p.id)?.def.panache) })).filter(({ p, limit }) => p.zones.hand.length > limit);
   yield* askAll(over.map(({ p, limit }) => {
     const extra = p.zones.hand.length - limit;
     return {
@@ -340,6 +347,7 @@ function* dusk(g: Game): Proc {
 // ── Victory ──────────────────────────────────────────────────
 export function checkAssassination(g: Game) {
   if (g.winner) return;
+  if (g.siege) return siegeAssassination(g); // Assassination (Reis) or Execution (your Leader)
   const withLeader = g.players.filter((p) => g.leaderOf(p.id));
   if (withLeader.length === 1) declareWinner(g, withLeader[0].id, 'Assassination Victory: the only Leader left standing');
   else if (withLeader.length === 0) declareWinner(g, 'draw', 'Both Leaders have fallen');

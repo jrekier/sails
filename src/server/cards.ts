@@ -35,6 +35,40 @@ if (existsSync(file)) {
 }
 console.log(`Cards: ${CARD_SOURCE}`);
 
+// ── City Under Siege (the solo mode): the Siege cards ─────────
+//
+// The 30 Siege cards, Captain Reis and her Scythe aren't on SailsDB. They were transcribed
+// by hand from the card images (December 2026) into data/siege.json; their art is in
+// src/client/public/siege/. See src/server/siege.ts for the rules that use them.
+
+interface SiegeFile {
+  crews: Record<string, string[]>;                 // crew name → its 10 card ids (copies repeated)
+  reis: Record<string, string>;                    // side ("Scarlet Reaper") → card id
+  scythe: Record<string, string>;                  // side ("Waning") → card id
+  cards: (CardDef & { copies?: number; code?: string })[];
+}
+export let SIEGE: SiegeFile | null = null;
+const siegeFile = new URL('../../data/siege.json', import.meta.url);
+if (existsSync(siegeFile)) {
+  SIEGE = JSON.parse(readFileSync(siegeFile, 'utf8')) as SiegeFile;
+  // Brute Squad isn't a keyword the importer knows (the text isn't SailsDB's), so it is set here.
+  for (const c of SIEGE.cards) if (/^Brute Squad/.test(c.text ?? '')) c.keywords = ['Brute Squad'];
+  registerCards(SIEGE.cards);
+}
+
+/**
+ * The City Deck for a City Under Siege game. The rules: "Alter the contents of the City deck however
+ * you like, but never include events. It will be made entirely of characters and attachments… at least
+ * 20 cards… Also, remove Julius Caligari." By default: today's City Deck without its events and Julius
+ * (exactly 20 cards with the 2026 City Update).
+ */
+export function siegeCityDeck(): string[] {
+  return CITY_DECK.filter((id) => {
+    const d = ALL_CARDS.get(id);
+    return d && d.type !== 'event' && d.type !== 'location' && d.name !== 'Julius Caligari';
+  });
+}
+
 /**
  * A quick test deck for every Leader: their faction's cards first,
  * topped up with Neutral cards. Good for trying the table out.
@@ -70,7 +104,8 @@ function buildStarterDecks(cards: CardDef[], rank: (c: CardDef) => number = () =
  */
 export function rankStarterDecks(rank: (c: CardDef) => number) {
   if (!CARD_SOURCE.startsWith('SailsDB')) return;
-  SAMPLE_DECKS.splice(0, SAMPLE_DECKS.length, ...buildStarterDecks([...ALL_CARDS.values()], rank));
+  // Siege cards (City Under Siege) only ever play for the Raiders: Captain Reis is not a Leader you can pick.
+  SAMPLE_DECKS.splice(0, SAMPLE_DECKS.length, ...buildStarterDecks([...ALL_CARDS.values()].filter((c) => c.deck !== 'siege'), rank));
 }
 
 function loadPlaceholders() {

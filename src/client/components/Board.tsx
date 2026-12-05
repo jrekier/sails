@@ -211,7 +211,7 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
               ))}
             </section>
             <div className="ph-piles ph-citypiles">
-              <span className="ph-pile">City Deck <b>{game.cityDeck.length}</b></span>
+              <span className="ph-pile">{game.siege ? 'City (aside)' : 'City Deck'} <b>{game.cityDeck.length}</b></span>
               <button className="ph-pile" onClick={() => setPile({ title: 'City discard', cards: game.cityDiscard })}>City discard <b>{game.cityDiscard.length}</b></button>
             </div>
             <PhoneMat p={me} game={game} mine={game.you === me.id} tap={tap} cardProps={cardProps} onPile={setPile}
@@ -304,7 +304,8 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
         {game.duel && !arenaHidden && <DuelArena game={game} onHover={canHover ? setHover : () => {}} onMinimize={() => setArenaHidden(true)} />}
 
         <section className="city-line">
-          <Slot label="City Deck" count={game.cityDeck.length} back />
+          {/* City Under Siege: your City Deck is set aside (card effects still use it); Siege cards arrive at Dawn instead. */}
+          <Slot label={game.siege ? 'City Deck (set aside: Siege cards arrive at Dawn instead)' : 'City Deck'} short={game.siege ? 'City (aside)' : undefined} count={game.cityDeck.length} back />
           {game.locations.map((loc) => (
             <LocationMat key={loc.id} loc={loc} game={game} me={me} opp={opp} tap={tap} cardProps={cardProps} send={send} dnd={dnd} />
           ))}
@@ -416,7 +417,9 @@ function Plaque({ p, game, mine, send }: { p: PlayerView; game: GameView; mine: 
         {p.name}
         {game.firstPlayer === p.id && <span className="fp-token" title="First Player">⚓</span>}
       </div>
-      {leader?.def && <div className="plaque-faction">{leader.def.faction} · {leader.def.name}</div>}
+      {game.siege?.raiders === p.id
+        ? <div className="plaque-faction">City Under Siege · {game.siege.label}</div>
+        : leader?.def && <div className="plaque-faction">{leader.def.faction} · {leader.def.name}</div>}
       <div className="counters">
         <div className="counter renown" title="Renown (7 wins)">
           <span className="coin">★</span><b>{p.renown}</b>
@@ -425,7 +428,7 @@ function Plaque({ p, game, mine, send }: { p: PlayerView; game: GameView; mine: 
             <button onClick={() => send({ type: 'renown', delta: -1 })}>−</button>
           </span>}
         </div>
-        <div className="counter" title="Cards in hand"><span className="ico">🂠</span><b>{p.zones.hand.length}</b></div>
+        {game.siege?.raiders !== p.id && <div className="counter" title="Cards in hand"><span className="ico">🂠</span><b>{p.zones.hand.length}</b></div>}
         <div className="counter" title="Crew (Leader counts, Brutes don't)"><span className="ico">⚔</span><b>{crew}{leader?.def?.crewCap !== undefined ? `/${leader.def.crewCap}` : ''}</b></div>
       </div>
     </div>
@@ -440,20 +443,24 @@ function Mat({ p, game, mine, tap, cardProps, onPile, onApproach, dnd }: {
 }) {
   const z = p.zones;
   const topOf = (cards: CardView[]) => cards[cards.length - 1];
-  const approach = <Slot label="Approach Deck" short="Approach" count={z.approachDeck.length} back onClick={mine ? onApproach : undefined} />;
+  // City Under Siege: the Raiders' deck is the Siege deck; they have no Approach Deck and no Home.
+  const raiders = game.siege?.raiders === p.id;
+  const approach = raiders ? <span className="slot" style={{ visibility: 'hidden' }} />
+    : <Slot label="Approach Deck" short="Approach" count={z.approachDeck.length} back onClick={mine ? onApproach : undefined} />;
   const piles = (
     <>
-      <Slot label="Faction Deck" short="Faction" count={z.factionDeck.length} back />
-      <Slot label="Discard" count={z.discard.length} top={topOf(z.discard)} onClick={() => onPile({ title: `${p.name}'s discard`, cards: z.discard })} />
+      <Slot label={raiders ? 'Siege Deck' : 'Faction Deck'} short={raiders ? 'Siege' : 'Faction'} count={z.factionDeck.length} back />
+      <Slot label={raiders ? 'Siege discard pile' : 'Discard'} short={raiders ? 'Discard' : undefined} count={z.discard.length} top={topOf(z.discard)}
+        onClick={() => onPile({ title: raiders ? 'Siege discard pile' : `${p.name}'s discard`, cards: z.discard })} />
       <Slot label="The Locker" short="Locker" count={z.locker.length} top={topOf(z.locker)} onClick={() => onPile({ title: `${p.name}'s Locker`, cards: z.locker })} />
     </>
   );
   const home = (
     <div className="home-area" data-tut={mine ? 'ui:home-me' : 'ui:home-opp'} {...(mine ? dnd('home') : {})}>
-      <div className="mat-title">{p.name}'s Home</div>
+      <div className="mat-title">{raiders ? 'The Raiders have no Home: they stay in the City' : `${p.name}'s Home`}</div>
       <div className="home-cards">
         {z.home.map((c) => <Card key={c.uuid} card={c} mine={mine} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />)}
-        {z.home.length === 0 && <span className="slot-hint">Home</span>}
+        {z.home.length === 0 && <span className="slot-hint">{raiders ? '' : 'Home'}</span>}
       </div>
       {z.duelingLine.length > 0 && !game.duel && (
         <div className="dueling-line">
@@ -590,7 +597,7 @@ function PhoneTop({ game, me, opp, send, onLeave, onLog, menuOpen, setMenuOpen, 
         <span className="ph-pname"><span className={`dot ${p.connected ? 'on' : ''}`} />{p.name}{game.firstPlayer === p.id && <span className="ph-fp" title="First Player">⚓</span>}</span>
         <span className="ph-counters">
           <span title="Renown (7 wins)"><span className="coin">★</span><b>{p.renown}</b></span>
-          <span title="Cards in hand">🂠<b>{p.zones.hand.length}</b></span>
+          {game.siege?.raiders !== p.id && <span title="Cards in hand">🂠<b>{p.zones.hand.length}</b></span>}
           <span title="Crew / Crew Cap">⚔<b>{crew}{cap !== undefined ? `/${cap}` : ''}</b></span>
         </span>
       </div>
@@ -630,11 +637,12 @@ function PhoneMat({ p, game, mine, tap, cardProps, onPile, onApproach }: {
   onPile: (x: { title: string; cards: CardView[] }) => void; onApproach?: () => void;
 }) {
   const z = p.zones;
+  const raiders = game.siege?.raiders === p.id; // City Under Siege: the Siege deck, no Approach Deck, no Home
   const piles = (
     <div className="ph-piles">
-      {mine ? <button className="ph-pile" onClick={onApproach}>Approach <b>{z.approachDeck.length}</b></button>
+      {raiders ? null : mine ? <button className="ph-pile" onClick={onApproach}>Approach <b>{z.approachDeck.length}</b></button>
         : <span className="ph-pile">Approach <b>{z.approachDeck.length}</b></span>}
-      <span className="ph-pile">Deck <b>{z.factionDeck.length}</b></span>
+      <span className="ph-pile">{raiders ? 'Siege' : 'Deck'} <b>{z.factionDeck.length}</b></span>
       <button className="ph-pile" onClick={() => onPile({ title: `${p.name}'s discard`, cards: z.discard })}>Discard <b>{z.discard.length}</b></button>
       <button className="ph-pile" onClick={() => onPile({ title: `${p.name}'s Locker`, cards: z.locker })}>Locker <b>{z.locker.length}</b></button>
     </div>
@@ -642,7 +650,7 @@ function PhoneMat({ p, game, mine, tap, cardProps, onPile, onApproach }: {
   const home = (
     <div className="ph-home" data-tut={mine ? 'ui:home-me' : 'ui:home-opp'}>
       {z.home.map((c) => <Card key={c.uuid} card={c} mine={mine} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />)}
-      {z.home.length === 0 && <span className="ph-hint">{p.name}'s Home</span>}
+      {z.home.length === 0 && <span className="ph-hint">{raiders ? 'The Raiders have no Home' : `${p.name}'s Home`}</span>}
       {z.duelingLine.length > 0 && !game.duel && z.duelingLine.map((c) => (
         <Card key={c.uuid} card={c} mine={mine} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />
       ))}

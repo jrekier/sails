@@ -99,6 +99,20 @@ The lobby's **🎓 Learn to play** plays a guided first Day: Kaspar (Eisen) agai
 
 Phones and upright tablets get their own table (`src/client/phone.ts` decides; `PhoneTop`, `PhoneMat`, `PhoneLocation` in `Board.tsx`; the `PHONE LAYOUT` block at the end of `styles.css`). Cards become chips (art strip, name, current numbers), the City is three columns, and the question + hand sit in a dock at the bottom (on the right in landscape). Tapping a chip always opens the full card; a card the question asks for is picked there with **Select this card**. The tutorial guide folds on phones. Desktop is unchanged. Checked with Playwright at 390×844, 844×390 and 820×1180 (play a duel card, Planning, tutorial). See HOW_IT_WORKS.md, *Playing on a phone*. Not tried on a real phone yet, and card art couldn't load in the checks (image host blocked), so look at it with real art.
 
+## City Under Siege, the solo mode (done, 4 Dec 2026, not yet committed)
+
+*Blood & Salt*'s solo mode: you against Captain Reis and the Siege deck. The lobby's **⚔ City Under Siege** panel has six difficulties.
+- **Card data.** The 30 Siege cards, both sides of Reis and both sides of her Scythe aren't on SailsDB. Jeremy found the card images in a shared Google folder (`~/Downloads/City Under Siege` on his Mac). They were transcribed into `data/siege.json`, and the art, shrunk, is in `src/client/public/siege/`.
+- **The engine.** The Raiders are the second seat, and their questions are asked to the player.
+  - `src/server/siege.ts` has the rules: Raids, flagging, priorities, Plunder and victory.
+  - `src/server/cards/siege.ts` has the 21 scripts, keyed by id (`registerSiege`).
+  - The branches are in `flow.ts`, `duel.ts` and `effects.ts`.
+- **Rulings.** Our readings of the insert's gaps are in `docs/rulings.md`, *City Under Siege*.
+- **Tests.** `test/siege.ts` (new, in `npm test`) and a network check in `test/practice.ts`. All 9 suites pass.
+- **Checked in a real browser.** Screenshots of desktop (High Drama, a Raider duel, an Appeal to Drama question, the lobby) and of a phone.
+- **Tutorial.** 🎓 Learn City Under Siege, a guided first Day: `src/server/tutorial-siege.ts`, with the guide of `tutorial.ts` (`Tutorial.kind = 'siege'`, `Step.stack` stacks the Siege deck before each Raid). Tested in `test/tutorial-siege.ts`.
+- **Not done.** The practice bot is a poor defender (it ignores Blockade and Pillage). The cards Pine Box says are useless in solo aren't flagged in the deck picker.
+
 ## Next task
 
 The GitHub repo and Railway deploy, when Jeremy says so (with a Volume for the saves). Card work left: checking the 14 shorthand cards against the printed cards (the image host is blocked from the cloud workspace and the Mac's shell; the built-in browser or photos would work), and Pine Box's answers to the open questions. Small idea: the location card images don't load (the image host isn't reachable from here); check them on the Mac.
