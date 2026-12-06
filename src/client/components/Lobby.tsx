@@ -1,13 +1,25 @@
 import { useState } from 'react';
 import { socket } from '../socket.ts';
-import { SIEGE_DIFFICULTIES, type LobbyGame } from '../../shared/types.ts';
+import { SIEGE_DIFFICULTIES, type LessonInfo, type LobbyGame } from '../../shared/types.ts';
 import { endLabel } from '../ending.ts';
 import { PHASE_LABEL } from './Board.tsx';
 import { PhoneNotice } from './PhoneNotice.tsx';
 
-export function Lobby({ games, me, decks, source, status, tutorial }: {
+// ── The tutorial series: which lessons you've finished (kept in this browser) ──
+const DONE_KEY = 'lessonsDone';
+function lessonsDone(): string[] {
+  try { return JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]'); } catch { return []; }
+}
+/** Called when the server says the learner finished a lesson (GameView.tutorialDone). */
+export function markLessonDone(kind: string) {
+  const done = lessonsDone();
+  if (!done.includes(kind)) { try { localStorage.setItem(DONE_KEY, JSON.stringify([...done, kind])); } catch { /* private mode: no ticks */ } }
+}
+
+export function Lobby({ games, me, decks, source, status, tutorial, lessons }: {
   games: LobbyGame[]; me: string | null; decks: { index: number; name: string }[]; source: string; status: string | null;
   tutorial: boolean; // the server has the cards the tutorial needs
+  lessons: LessonInfo[]; // the tutorial series, in order
 }) {
   const [name, setName] = useState(localStorage.getItem('name') ?? '');
   const [deckIndex, setDeckIndex] = useState(0);
@@ -28,17 +40,8 @@ export function Lobby({ games, me, decks, source, status, tutorial }: {
       <p className="subtitle">Online table · fan project</p>
       <PhoneNotice />
 
-      {tutorial && (
-        <div className="panel learn">
-          <div>
-            <b>New to Five Sails?</b>
-            <p className="muted">Play a guided first Day against the bot. A guide explains each step as you play it, from choosing your approach to your first duel. About 15 minutes.</p>
-          </div>
-          <button className="primary" disabled={!!status} onClick={() => { remember(); socket.emit('lobby:tutorial', { name: name || 'Captain' }); }}>
-            🎓 Learn to play
-          </button>
-        </div>
-      )}
+      {tutorial && lessons.length > 0 && <Lessons lessons={lessons} disabled={!!status}
+        start={(kind) => { remember(); socket.emit('lobby:tutorial', { name: name || 'Captain', kind }); }} />}
 
       <div className="panel">
         <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Captain…" /></label>
@@ -151,4 +154,36 @@ function standing(g: LobbyGame): string {
   if (g.winner) return g.winner === 'draw' ? 'Finished: a draw' : `Finished: ${g.winner} won`;
   if (!g.started) return 'Waiting for an opponent to join';
   return `Day ${g.day} · ${PHASE_LABEL[g.phase] ?? g.phase}`;
+}
+
+/**
+ * The lesson picker: five guided lessons, one per faction. Lesson 1 is a whole first Day; lessons 2–5 start on Day 2
+ * and teach one thing each. The next lesson you haven't finished is highlighted.
+ */
+function Lessons({ lessons, disabled, start }: { lessons: LessonInfo[]; disabled: boolean; start: (kind: string) => void }) {
+  const done = lessonsDone();
+  const next = lessons.find((l) => !done.includes(l.kind))?.kind;
+  return (
+    <div className="panel learn">
+      <div className="learn-head">
+        <b>🎓 Learn to play</b>
+        <span className="muted">{done.filter((k) => lessons.some((l) => l.kind === k)).length} of {lessons.length} done</span>
+      </div>
+      <p className="muted">Five guided lessons against a bot, one per faction. A guide explains each step as you play it. Start with lesson 1; the others take about ten minutes each.</p>
+      <ol className="lessons">
+        {lessons.map((l) => (
+          <li key={l.kind} className={`${done.includes(l.kind) ? 'done' : ''} ${l.kind === next ? 'next' : ''}`}>
+            <span className="lesson-no">{done.includes(l.kind) ? '✓' : l.number}</span>
+            <span className="lesson-text">
+              <span><b>{l.faction}</b> · {l.title}</span>
+              <span className="muted">{l.blurb}</span>
+            </span>
+            <button className={l.kind === next ? 'primary' : ''} disabled={disabled} onClick={() => start(l.kind)}>
+              {done.includes(l.kind) ? 'Replay' : 'Play'}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }

@@ -14,7 +14,7 @@ process.env.SAVE_DIR = mkdtempSync(path.join(tmpdir(), 'sails-tutorial-'));
 process.env.CARDS_FILE = new URL('./fixtures/cards.json', import.meta.url).pathname;
 const { Game } = await import('../src/server/Game.ts');
 const { botHasTurn, botStep } = await import('../src/server/bot.ts');
-const { Tutorial, tutorialSetup, TUTORIAL_STEPS } = await import('../src/server/tutorial.ts');
+const { Tutorial, tutorialSetup, TUTORIAL_STEPS, lessonOf, SERIES, availableLessons } = await import('../src/server/tutorial.ts');
 const { track, load, saveFile } = await import('../src/server/store.ts');
 type G = InstanceType<typeof Game>;
 
@@ -169,6 +169,100 @@ function playTutorial(g: G, until?: string, log = new Set<number>()): string | n
   check(act(g, { type: 'tutorial', cmd: 'skip' }) === null && !g.tutorial!.active, '"Skip" ends the guide');
   check(g.viewFor('ME').actions.length > 3, `After skipping, every legal action is offered again (${g.viewFor('ME').actions.length})`);
   check(g.tutorial!.botMove(g) === null, 'After skipping, the normal bot takes over');
+}
+
+// ── 5. The series: lessons 2–5 ───────────────────────────────
+// Each lesson starts from its set-up position (Day 2), and a learner following the guide (each step's `demo`)
+// reaches the end. The checks after each one are the lesson's point.
+
+/** A new game of a lesson, set up the way the server does it (index.ts 'lobby:tutorial'). */
+function newLesson(kind: string): G {
+  const lesson = lessonOf(kind as any);
+  const { learner, bot, cityDeck, botName } = lesson.setup();
+  const g = new Game('Learner', { cityDeck, stacked: true });
+  g.botId = 'BOT';
+  g.tutorial = new Tutorial('ME', 'BOT', kind as any);
+  track(g);
+  g.addPlayer('ME', 'Learner', learner);
+  g.addPlayer('BOT', botName, bot);
+  return g;
+}
+
+/** Play a lesson with its demos (stop at the step titled `until`). Returns an error message, or null. */
+function playLesson(g: G, until?: string): string | null {
+  let last = -1;
+  for (let i = 0; i < 600; i++) {
+    const t = g.viewFor('ME').tutorial;
+    if (!t) return null;
+    if (t.step !== last) { last = t.step; if (verbose) console.log(`  [${t.step}/${t.total}] ${t.title}\n    ${plain(t.text)}`); }
+    if (until && t.title === until) return null;
+    if (botHasTurn(g, 'BOT')) { if (!botStep(g, 'BOT')) return `the bot is stuck at "${t.title}"`; continue; }
+    if (t.next) { act(g, { type: 'tutorial', cmd: 'next' }); continue; }
+    let a = g.tutorial!.current.demo?.(g, g.tutorial!) ?? null;
+    const p = g.promptFor('ME');
+    if (!a && p?.title.startsWith('Reaction?')) a = { type: 'respond', promptId: p.id, choice: 'pass', uuids: [] };
+    if (!a) return `nothing to do at "${t.title}" (${t.watching ? 'watching the bot' : p?.title ?? 'no question'})`;
+    const err = act(g, a);
+    if (err) return `at "${t.title}": ${err}`;
+  }
+  return 'too many steps';
+}
+
+{
+  check(SERIES.length === 5 && SERIES.map((l) => l.number).join() === '1,2,3,4,5', 'The series has five lessons, numbered 1 to 5');
+  check(new Set(SERIES.map((l) => l.faction)).size === 5, `One faction each (${SERIES.map((l) => l.faction).join(', ')})`);
+  check(availableLessons().length === 5, 'All five are available with the real cards');
+  for (const lesson of SERIES.slice(1)) {
+    for (const s of lesson.steps) if (!s.next && !s.watch && !s.demo) check(false, `${lesson.faction}: step "${s.title}" has a demo`);
+  }
+}
+{
+  const g = newLesson('montaigne');
+  const t = g.tutorial!;
+  check(g.day === 2 && g.player('ME')!.renown === 1 && g.player('ME')!.zones.home.some((c) => c.def.name === 'Jean Urbain'),
+    'Lesson 2 starts on Day 2, 1–1, with Jean Urbain at Home');
+  check(!g.viewFor('ME').prompt?.select?.uuids.includes(t.me(g, 'Jean Urbain')!.uuid), '…and Planning no longer offers Jean (he left the Approach Deck)');
+  const err = playLesson(g);
+  check(!err && t.completed, `Lesson 2 (Montaigne) plays through${err ? `: ${err}` : ''}`);
+  check(g.log.some((l) => l.text === 'Jean Urbain intervenes without engaging.'), 'Jean intervened for Odette without engaging');
+  check(g.log.some((l) => l.text.startsWith('⚙ Learner uses Master of Valroux Style')), 'The learner used a Maneuver');
+  check(g.log.some((l) => l.text.startsWith('Terrell Brandt refuses')), 'Kaspar refused the second challenge');
+  check(g.viewFor('ME').tutorialDone === 'montaigne', 'The lobby is told the lesson is complete');
+}
+{
+  const g = newLesson('ussura');
+  const err = playLesson(g);
+  const t = g.tutorial!;
+  check(!err && t.completed, `Lesson 3 (Ussura) plays through${err ? `: ${err}` : ''}`);
+  check(g.log.some((l) => l.text === 'The cost of Grandfather\'s Hammer is now 1.'), "Yevgeni's Reaction made the Hammer cost 1");
+  check(g.find(t.city(g, 'Burnished Cuirass')!.uuid)?.host === t.me(g, 'Yevgeni'), 'Yevgeni equipped Burnished Cuirass from the City');
+  check(g.log.some((l) => l.text.includes('plays Grandfather\'s Hammer') && l.text.includes('(Lethal)')), 'The Hammer was played as a combat card, with Lethal');
+  check(g.player('BOT')!.zones.locker.includes(t.them(g, 'Jean Urbain')!), 'Jean Urbain was destroyed');
+}
+{
+  const g = newLesson('vodacce');
+  const err = playLesson(g);
+  const t = g.tutorial!;
+  check(!err && t.completed, `Lesson 4 (Vodacce) plays through${err ? `: ${err}` : ''}`);
+  check(g.log.some((l) => l.text.includes('brings Buratino into play at Home')), 'Buratino came into play from hand');
+  check(g.log.some((l) => l.text.includes('Pressure at The Docks with influence: 4 vs 1')), "The Don's +1 for a Thug counted in the claim (4 vs 1)");
+  check(g.player('ME')!.zones.discard.includes(t.me(g, 'Buratino')!), 'Buratino, a Brute, went to the discard pile when destroyed');
+}
+{
+  const g = newLesson('castille');
+  const err = playLesson(g);
+  check(!err && g.tutorial!.completed, `Lesson 5 (Castille) plays through${err ? `: ${err}` : ''}`);
+  check(g.log.some((l) => l.text === 'The effects of Commanding are cancelled.'), 'Night of Drinking cancelled Commanding');
+  check(g.winner === 'ME' && g.log.some((l) => l.text.includes('Dominance Victory')), 'The lesson ends with a Dominance Victory on Day 2');
+}
+{
+  // A lesson restored from its save comes back at the same step, set-up position included.
+  const g = newLesson('ussura');
+  playLesson(g, 'Swing the Hammer');
+  const back = load(saveFile(g.id))!;
+  check(back?.viewFor('ME').tutorial?.title === 'Swing the Hammer' && back.day === 2, 'A restored lesson comes back at the same step, on Day 2');
+  const err = back ? playLesson(back) : 'no game';
+  check(!err && back.tutorial!.completed, `…and can be finished${err ? `: ${err}` : ''}`);
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll tutorial checks passed');

@@ -39,7 +39,7 @@ export function Coach({ t, send }: { t: TutorialView; send: (a: GameAction) => v
   return (
     <section className={`coach ${t.next ? 'explain' : t.watching ? 'watching' : 'todo'} ${folded ? 'folded' : ''}`}>
       <div className="coach-head">
-        <span className="coach-badge">🎓 Tutorial</span>
+        <span className="coach-badge">🎓 {t.lessonTitle}</span>
         <span className="coach-count">{t.step} / {t.total}</span>
         <button className="coach-skip" onClick={skip} title="Leave the guide and play on freely">Skip</button>
         <button className="coach-fold" onClick={() => setFolded(!folded)} title={folded ? 'Show the guide' : 'Fold the guide'}>{folded ? '▴' : '▾'}</button>

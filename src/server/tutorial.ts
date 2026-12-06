@@ -44,26 +44,55 @@ import { ALL_CARDS, CITY_DECK, SAMPLE_DECKS } from './cards.ts';
 import { stat } from './rules/stats.ts';
 import type { AvailableAction, DeckList, GameAction, HDAction, TutorialView } from '../shared/types.ts';
 import { SIEGE_STEPS } from './tutorial-siege.ts';
+import { MONTAIGNE, USSURA, VODACCE, CASTILLE } from './lessons.ts';
 
-/** Which tutorial: the first Day against Odette, or a first Day of City Under Siege. */
-export type TutorialKind = 'basic' | 'siege';
+/**
+ * Which tutorial. The five lessons of the series, one per faction (1 = the basics, then one mechanic each),
+ * and the first Day of City Under Siege.
+ */
+export type TutorialKind = 'basic' | 'montaigne' | 'ussura' | 'vodacce' | 'castille' | 'siege';
+
+/**
+ * One lesson of the series. The basic lesson starts at Day 1 Dawn; the others start from a position set up
+ * on Day 2 (`position`), so each one only teaches its own mechanic.
+ */
+export interface Lesson {
+  kind: TutorialKind;
+  number: number;          // 1–5 (0: the siege tutorial, outside the series)
+  title: string;           // what it teaches
+  faction: string;         // the faction it showcases
+  blurb: string;           // one line for the lesson picker
+  steps: Step[];
+  /** The decks (stacked: top cards first), the City Deck, and the bot's name. */
+  setup: () => { learner: DeckList; bot: DeckList; cityDeck: string[]; botName: string };
+  /**
+   * Set the board up before the first Planning: called once, when Planning first asks its question.
+   * It moves cards only (no randomness), so a replayed game sets up exactly the same.
+   */
+  position?: (g: Game, t: Tutorial) => void;
+  /** The bot's script (null: let the normal bot decide). */
+  bot?: (g: Game, t: Tutorial) => GameAction | null;
+  /** The last line in the log. */
+  farewell: string;
+}
 
 // ── The cards ────────────────────────────────────────────────
 
 /** A card id by name (and type, when two cards share a name: Leader vs character Kaspar). */
-function idOf(name: string, type?: string): string {
-  for (const d of ALL_CARDS.values()) if (d.name === name && (!type || d.type === type)) return d.id;
+export function idOf(name: string, type?: string): string {
+  // Trimmed: some SailsDB names end with a space ("When Least Expected ").
+  for (const d of ALL_CARDS.values()) if (d.name.trim() === name && (!type || d.type === type)) return d.id;
   throw new Error(`Tutorial: card "${name}"${type ? ` (${type})` : ''} is missing from the card database`);
 }
 
-function shuffled<T>(xs: T[]): T[] {
+export function shuffled<T>(xs: T[]): T[] {
   const a = [...xs];
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
 
 /** A Faction Deck: these cards on top, in this order, then the quick deck's other cards, shuffled, up to 40. */
-function factionDeck(leaderId: string, top: string[]): string[] {
+export function factionDeck(leaderId: string, top: string[]): string[] {
   const quick = SAMPLE_DECKS.find((d) => d.leader === leaderId)?.faction ?? [];
   const rest = [...quick];
   for (const id of top) { const i = rest.indexOf(id); if (i >= 0) rest.splice(i, 1); }
@@ -73,6 +102,12 @@ function factionDeck(leaderId: string, top: string[]): string[] {
 /** True if the tutorial's cards are all in the database (real SailsDB cards, not placeholders). */
 export function tutorialAvailable(): boolean {
   try { tutorialSetup(); return true; } catch { return false; }
+}
+
+/** The lessons whose cards are all in the database, for the lesson picker. */
+export function availableLessons(): { kind: TutorialKind; number: number; title: string; faction: string; blurb: string }[] {
+  return SERIES.filter((l) => { try { l.setup(); return true; } catch { return false; } })
+    .map(({ kind, number, title, faction, blurb }) => ({ kind, number, title, faction, blurb }));
 }
 
 /** Everything a tutorial game is created with. */
@@ -129,6 +164,11 @@ export interface Step {
    * deck or its discard pile and put on top of the Siege deck, so the next Raids are the ones the lesson needs.
    */
   stack?: string[];
+  /**
+   * What a learner following the guide does here (used by test/tutorial.ts to play every lesson through).
+   * Null: nothing to do yet (waiting for a question to appear).
+   */
+  demo?: (g: Game, t: Tutorial) => GameAction | null;
 }
 
 export class Tutorial {
@@ -136,22 +176,30 @@ export class Tutorial {
   step = 0;
   /** False once the guide is finished or skipped: from then on it's a normal game against the bot. */
   active = true;
+  /** The learner reached the end of the lesson (not skipped): the lesson picker ticks it off. */
+  completed = false;
+  /** The lesson's set-up position has been put on the table. */
+  positioned = false;
   readonly manualRefused = 'The manual tools are off during the tutorial. (Skip the tutorial to use them.)';
 
   /** `bot`: the opponent's seat (the bot, or in a siege tutorial the Raiders). */
   constructor(readonly learner: string, readonly bot: string, readonly kind: TutorialKind = 'basic') {}
 
-  get steps(): Step[] { return this.kind === 'siege' ? SIEGE_STEPS : STEPS; }
+  get lesson(): Lesson { return lessonOf(this.kind); }
+  get steps(): Step[] { return this.lesson.steps; }
 
   // ── Finding cards ──
   /** A card by name, wherever it is, among the cards a player owns (or the City's, with owner null). */
   card(g: Game, name: string, owner: string | null): CardInstance | undefined {
     const all: CardInstance[] = [];
     const add = (xs: CardInstance[]) => { for (const c of xs) { all.push(c, ...c.attachments); } };
-    for (const p of g.players) for (const z of Object.values(p.zones)) add(z);
+    // Where the lesson looks first: a deck can hold another copy of the same card, and the copy that matters
+    // is the one in play, in hand, or just used.
     for (const l of g.locations) add(l.cards);
+    const order = ['home', 'hand', 'duelingLine', 'discard', 'locker', 'approachDeck', 'factionDeck'] as const;
+    for (const z of order) for (const p of g.players) add(p.zones[z]);
     add(g.cityDeck); add(g.cityDiscard); add(g.limbo);
-    return all.find((c) => c.def.name === name && c.owner === owner);
+    return all.find((c) => c.def.name.trim() === name && c.owner === owner);
   }
   me = (g: Game, name: string) => this.card(g, name, this.learner);
   them = (g: Game, name: string) => this.card(g, name, this.bot);
@@ -184,6 +232,11 @@ export class Tutorial {
 
   /** After every action: move on past every step that is done. */
   update(g: Game) {
+    // The lesson's starting position goes on the table when Planning first asks its question.
+    if (!this.positioned && this.lesson.position && g.phase === 'planning' && g.prompts.some((p) => p.title.startsWith('Planning'))) {
+      this.positioned = true;
+      this.lesson.position(g, this);
+    }
     while (this.active && this.current.done?.(g, this)) {
       this.step++;
       if (this.step >= this.steps.length) this.finish(g);
@@ -203,10 +256,9 @@ export class Tutorial {
 
   private finish(g: Game) {
     this.active = false;
+    this.completed = true;
     this.step = this.steps.length - 1;
-    g.addLog(this.kind === 'siege'
-      ? '🎓 Tutorial complete! The siege goes on: hold the City until the end of Day 5. Good luck, Captain.'
-      : '🎓 Tutorial complete! The bot now plays for real. Good luck, Captain.');
+    g.addLog(this.lesson.farewell);
   }
 
   /** May the learner take this High Drama action now? */
@@ -235,6 +287,7 @@ export class Tutorial {
     if (!this.active) return null;
     const s = this.current;
     return {
+      lesson: this.kind, lessonTitle: this.lesson.number ? `Lesson ${this.lesson.number} · ${this.lesson.faction}` : this.lesson.title,
       step: this.step + 1, total: this.steps.length, title: s.title,
       text: typeof s.text === 'function' ? s.text(g, this) : s.text,
       glow: (s.glow?.(g, this) ?? []).filter((x): x is string => !!x),
@@ -250,13 +303,20 @@ export class Tutorial {
 
   /** The bot's next move during the tutorial (null: let the normal bot decide). */
   botMove(g: Game): GameAction | null {
-    if (!this.active || this.kind !== 'basic') return null; // the siege tutorial has no bot
-    const p = g.promptFor(this.bot);
+    if (!this.active || !this.lesson.bot) return null; // the siege tutorial has no bot
+    return this.lesson.bot(g, this);
+  }
+}
+
+/** The bot's script in lesson 1: Épée Sanglante and Jean, move Jean, move Odette, claim The Docks; in the duel, two set cards. */
+function basicBot(g: Game, t: Tutorial): GameAction | null {
+  {
+    const p = g.promptFor(t.bot);
     const reply = (choice: string, uuids: string[] = []): GameAction => ({ type: 'respond', promptId: p!.id, choice, uuids });
     if (p) {
       const ids = p.buttons.map((b) => b.id);
       if (p.title.startsWith('Planning')) {
-        return reply('choose', [this.them(g, 'Épée Sanglante')!.uuid, this.jean(g)!.uuid]);
+        return reply('choose', [t.them(g, 'Épée Sanglante')!.uuid, t.jean(g)!.uuid]);
       }
       if (p.title.includes('Épée Sanglante') && ids.includes('docks')) return reply('docks');
       if (p.title.startsWith('Reaction?')) return reply('pass');
@@ -264,7 +324,7 @@ export class Tutorial {
       // Duel rounds: round 1 Valiant Spirit, round 3 Status Matters, later nothing.
       if (ids.includes('play') && ids.includes('gamble')) {
         const d = g.duel!;
-        const card = d.round === 1 ? this.them(g, 'Valiant Spirit') : d.round === 3 ? this.them(g, 'Status Matters') : undefined;
+        const card = d.round === 1 ? t.them(g, 'Valiant Spirit') : d.round === 3 ? t.them(g, 'Status Matters') : undefined;
         if (card && p.select?.uuids.includes(card.uuid)) return reply('play', [card.uuid]);
         return ids.includes('skip') ? reply('skip') : reply('gamble');
       }
@@ -276,12 +336,12 @@ export class Tutorial {
       if (p.title.startsWith('Pay ') && ids.includes('cancel')) return reply('cancel');
       return null; // anything else: the normal bot knows how to answer
     }
-    if (g.priority !== this.bot) return null;
-    const jean = this.jean(g), odette = this.odette(g);
+    if (g.priority !== t.bot) return null;
+    const jean = t.jean(g), odette = t.odette(g);
     const act = (action: HDAction): GameAction => ({ type: 'act', action });
     if (jean && g.whereIs(jean) === 'home') return act({ kind: 'move', performer: jean.uuid, to: 'forums' });
     if (odette && g.whereIs(odette) === 'home') return act({ kind: 'move', performer: odette.uuid, to: 'docks' });
-    if (odette && g.whereIs(odette) === 'docks' && !odette.engaged && g.location('docks')!.controller !== this.bot) {
+    if (odette && g.whereIs(odette) === 'docks' && !odette.engaged && g.location('docks')!.controller !== t.bot) {
       return act({ kind: 'claim', performer: odette.uuid });
     }
     return act({ kind: 'pass' });
@@ -628,3 +688,31 @@ const STEPS: Step[] = [
 ];
 
 export const TUTORIAL_STEPS = STEPS.length;
+
+// ── The series ───────────────────────────────────────────────
+
+/** Lesson 1: the first Day (Eisen against Montaigne), from Dawn. */
+const BASIC: Lesson = {
+  kind: 'basic', number: 1, faction: 'Eisen', title: 'The basics',
+  blurb: 'Kaspar Dietrich. A whole first Day: Planning, moving, claiming, recruiting with parley, your first duel.',
+  steps: STEPS,
+  setup: () => { const s = tutorialSetup(); return { ...s, botName: '🤖 Odette (tutorial bot)' }; },
+  bot: basicBot,
+  farewell: '🎓 Tutorial complete! The bot now plays for real. Good luck, Captain.',
+};
+
+/** The first Day of City Under Siege (tutorial-siege.ts): not part of the numbered series. */
+const SIEGE_LESSON: Lesson = {
+  kind: 'siege', number: 0, faction: 'City Under Siege', title: 'City Under Siege',
+  blurb: 'The solo mode: hold the City against Captain Reis and her Raiders.',
+  steps: SIEGE_STEPS,
+  setup: () => { throw new Error('The siege tutorial is set up by index.ts (siegeTutorialSetup)'); },
+  farewell: '🎓 Tutorial complete! The siege goes on: hold the City until the end of Day 5. Good luck, Captain.',
+};
+
+/** The five lessons, in order. Each showcases one faction and one part of the rules. */
+export const SERIES: Lesson[] = [BASIC, MONTAIGNE, USSURA, VODACCE, CASTILLE];
+
+export function lessonOf(kind: TutorialKind): Lesson {
+  return kind === 'siege' ? SIEGE_LESSON : SERIES.find((l) => l.kind === kind) ?? BASIC;
+}

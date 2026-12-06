@@ -60,7 +60,9 @@ This is the same design as Jigoku and Doomtown Online (the "throneteki" family).
 | `src/server/store.ts` | **Saving games**: each game's journal on disk, and bringing games back after a restart (see *Saving games* below). |
 | `src/server/rng.ts` | Seeded randomness, so a saved game replays exactly. |
 | `test/save.ts` | Replays saved games and checks they come back identical; restarts a real server mid-game. |
-| `src/server/tutorial.ts` | **The tutorial**: the stacked decks, the guide's steps, and the scripted bot (see *The tutorial* below). |
+| `src/server/tutorial.ts` | **The tutorial**: the guide, lesson 1's stacked decks, steps and scripted bot, and the list of the five lessons (see *The tutorial* below). |
+| `src/server/lessons.ts` | **Lessons 2–5** of the tutorial series: Montaigne (duels), Ussura (attachments), Vodacce (characters from hand), Castille (Risks, Reactions, winning). |
+| `test/play-lesson.ts` | A tool: plays one lesson with its demos and prints every step and log line (`npx tsx test/play-lesson.ts ussura`). |
 | `src/client/components/Coach.tsx` | The tutorial's guide panel, and the glow on what it points at. |
 | `src/client/phone.ts` | Is the screen phone-sized? Switches the Board to the phone layout (see *Playing on a phone*). |
 | `test/tutorial.ts` | Plays the tutorial as a learner would, checks the guide holds you to each lesson, and restores it from a save. |
@@ -400,6 +402,11 @@ python3 scripts/survey/export_language.py  # → docs/card-language.csv
 
 ## Bugs found while building (and what they teach)
 
+- **A stacked deck that got shuffled.** Lesson 4 stacks the learner's Faction Deck, but Don Constanzo's setup text searches it for a Thug, and a search shuffles the deck afterwards. The lesson's hand came out random, one run in three. The fix puts the hand back on top when the lesson sets up (`dayTwo(… top)`). Lesson: "stacked" only holds until something shuffles.
+- **The wrong copy of a card.** The guide finds cards by name. With a second copy of Arrogant in the deck, it sometimes picked that one instead of the one in hand, and the payment was refused. It now looks in play, then in hand, then the discard pile and The Locker, and only last in the decks.
+- **A scheme that protected its own bait.** Lesson 2 first used Diplomatic Envoy to put Odette at The Forums, but its text says en garde Diplomats there can't be issued Combat challenges, so Terrell couldn't challenge her and the bot got stuck. Found by playing the lesson through (`test/play-lesson.ts`) before writing its text.
+- **A name with a space at the end.** SailsDB's "When Least Expected " ends with a space, so looking it up by name failed. Card names are compared trimmed.
+
 - **Cards nobody could scroll to.** With three characters at one location (the tutorial does this: Terrell, Kaspar and Angeline at The Forums), the row overflowed. It scrolled, with raw white browser scrollbars, and because the row was *centred*, the part that spilled past the left edge could never be scrolled back into view: Angeline was cut off. That's a known flexbox trap (`justify-content: center` + overflow). The fix doesn't scroll at all: the cards overlap to fit (*Crowded locations* above), and the row uses `safe center`. Lesson: test with the most cards a place can really hold, not the one or two of a quiet game.
 - **An arena that pushed the table off the screen.** The duel arena was inserted above the City, so during a duel your own mat dropped below the window, and the hand, raised to pick a card, covered the City instead. It now lies over the City in the same space. Its background had to become opaque, and the City its own layer (`isolation: isolate`), or the City's coins and flags (high z-indexes) showed through it.
 - **A log full of refreshes.** Each page refresh logged "X disconnected." then "X reconnected.". Now a reconnect right after a disconnect just takes the first line back (`Game.setConnected`).
@@ -470,7 +477,7 @@ Every successful join and action goes through `Game.recorder`, which appends one
 
 ## The tutorial
 
-The lobby's **🎓 Learn to play** button starts a guided first Day against the bot. Pine Box has no scripted first game: their Learn to Play book only has short examples (Terrell challenges Jean, Philip claims The Docks, Kaspar parleys to recruit Angeline…). So `src/server/tutorial.ts` turns those examples into one real Day, played by the real rules engine. You lead **Kaspar Dietrich** (Eisen); the bot plays **Odette Dubois d'Arrent** (Montaigne).
+The lobby's **🎓 Learn to play** panel lists five guided lessons, one per faction (*The lesson series* below). Lesson 1 is a guided first Day against the bot. Pine Box has no scripted first game: their Learn to Play book only has short examples (Terrell challenges Jean, Philip claims The Docks, Kaspar parleys to recruit Angeline…). So `src/server/tutorial.ts` turns those examples into one real Day, played by the real rules engine. You lead **Kaspar Dietrich** (Eisen); the bot plays **Odette Dubois d'Arrent** (Montaigne).
 
 **What you do, in order** (34 steps): read about the table, your Leader and Dawn; pick Suffer Not the Wicked and Terrell Brandt in Planning; move Terrell and Kaspar to The Forums; recruit Angeline Demone by parleying with Kaspar (5 − 4 = 1 card); watch Odette claim The Docks, then claim The Forums yourself (5 Influence against 1); challenge Jean Urbain and duel him: play Breastplate, use Terrell's Technique, gamble; Jean is destroyed; pass; then read about Plunder and Dusk. After the last step, the game goes on as a normal game against the bot. **Skip** in the guide leaves it at any time.
 
@@ -488,7 +495,7 @@ Three pieces make it work:
 
 **Saving.** The header records `stacked` and `tutorial: { learner, bot }`. The guide's progress isn't saved: every "Next" is a game action (`{ type: 'tutorial', cmd: 'next' }`) in the journal, and every `done` is re-checked after each replayed action, so a restored tutorial comes back at the same step.
 
-**The City Under Siege tutorial** (`tutorial-siege.ts`, December 2026). The same guide teaches the solo mode: `new Tutorial(learner, raiders, 'siege')` uses `SIEGE_STEPS` instead of `STEPS` (`Tutorial.kind`, saved in the header). It's 26 steps, a first Day at Squall difficulty, with you leading Kaspar again:
+**The City Under Siege tutorial** (`tutorial-siege.ts`, December 2026). The same guide teaches the solo mode: `new Tutorial(learner, raiders, 'siege')` uses the siege lesson's steps (`Tutorial.kind`, saved in the header). It's 26 steps, a first Day at Squall difficulty, with you leading Kaspar again:
 - the Raiders, the win conditions, Siege cards and their flags;
 - Reis making landfall;
 - a Raid after every action;
@@ -506,7 +513,31 @@ There's no bot to script. Instead, the Siege deck is stacked, in two places:
 
 The step changes happen inside `handleAction`, so a replay stacks the same way. `VERBOSE=1 npx tsx test/tutorial-siege.ts` prints every step.
 
-**Changing it.** To change a lesson, edit `STEPS` in `tutorial.ts` (and the bot's script if the bot's part changes), then run `VERBOSE=1 npx tsx test/tutorial.ts`: it plays the whole tutorial and prints every step's text as the learner would see it.
+### The lesson series (December 2026)
+
+Five lessons, one per faction, each showcasing one part of the rules. Lesson 1 is the first Day above; lessons 2–5 live in `src/server/lessons.ts`:
+
+| # | Faction (Leader) | Teaches | What happens |
+|---|---|---|---|
+| 1 | Eisen (Kaspar) | The basics | A whole first Day (above). |
+| 2 | Montaigne (Odette) | Duels | Terrell challenges Odette; Jean intervenes **without engaging** (Odette's text); a free Maneuver (Master of Valroux Style costs 1 less against an engaged adversary) plus Jean's Technique; Glorious wins the duel; Jean, still en garde, challenges Terrell again and Kaspar **refuses** (3 wounds: Terrell is destroyed). |
+| 3 | Ussura (Yevgeni) | Attachments | Equip Grandfather's Hammer from hand (Yevgeni's Reaction: −1 cost), Burnished Cuirass from the City (the Reaction is spent: once per Day), the Weapon/Armor/Attire slots; challenge Jean and play the **Hammer itself as the combat card**: Thrust 6, Lethal. |
+| 4 | Vodacce (Don Constanzo) | Characters from hand | The Don's setup text puts Buratino in hand; bring him into play (Brute: Home, outside the Crew Cap, discarded at Dusk); claim The Docks with the Don's **+1 for a Thug** (4 vs 1); destroy Buratino as a cost to wound Tomoe, and The Great Game draws a card. |
+| 5 | Castille (Soline) | Risks, Reactions, winning | Soline's Reaction moves her for free; Adaptable (a Risk) claims The Grand Bazaar; **Night of Drinking cancels** Kaspar's Commanding when it's announced; claims on The Docks and The Forums; at Plunder, a **Dominance Victory** on Day 2. |
+
+The faction styles follow a two-time World champion's overview (tomsepicgaming.com, July 2023): Montaigne the best duelists, forcing and extending duels; Ussura a combo deck around the hammer; Vodacce taking as many actions as possible with expendable Thugs; Castille taking away the opponent's options and winning on Renown.
+
+What a lesson is (`Lesson` in `tutorial.ts`): its number, faction, title and blurb (for the picker), its steps, `setup()` (the stacked decks, City Deck and bot name), an optional `position()`, its bot script, and the farewell line. `SERIES` lists them in order; `lessonOf(kind)` finds one (the siege tutorial is a lesson outside the series).
+
+**Starting mid-game.** Lessons 2–5 start on **Day 2**, so each only teaches its own idea. `position()` runs once, when Planning first asks its question (`Tutorial.update`): `dayTwo()` moves one character per player from the Approach Deck to Home (as if mustered yesterday), one used scheme to The Locker, sets Renown to 1–1 and `g.day = 2`, and removes the moved cards from the Planning question that was already asked. It only moves cards, so a replayed game sets up exactly the same. It can also put cards back on top of the Faction Deck (`top`), because a setup search shuffles the deck (Don Constanzo).
+
+**The bots** are written with `scripted()`: what the bot picks in Planning, its turns (`turn`), how it answers challenges, which card it plays in each duel round, which Technique or Maneuver it uses, and which cards it picks when asked (a Risk's target). Anything else falls back to the normal bot.
+
+**Demos.** Every action step has a `demo`: what a learner following the guide does at that point. `test/tutorial.ts` plays every lesson through with them and checks each lesson's point (Jean intervened without engaging, the Hammer was played with Lethal, the Don's +1 counted, the Dominance Victory…), and that a lesson restored from its save comes back at the same step. If an engine change breaks a lesson, the tests fail.
+
+**The picker** (`Lobby.tsx`, `Lessons`): the server sends `lobby:lessons` (the lessons whose cards it has); the browser remembers finished lessons in `localStorage` (`lessonsDone`). A lesson counts as finished when its guide reaches the end, not when it's skipped: `GameView.tutorialDone` tells the page. The next unfinished lesson is highlighted. The guide's badge shows "Lesson N · Faction".
+
+**Changing it.** To change a lesson, edit its steps (`STEPS` in `tutorial.ts` for lesson 1, `lessons.ts` for 2–5) and the bot's script if the bot's part changes. Then `npx tsx test/play-lesson.ts <kind>` plays it and prints every step and log line, and `VERBOSE=1 npx tsx test/tutorial.ts` runs the checks with the step texts.
 
 ## Watching a game (spectators)
 
