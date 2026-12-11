@@ -1092,13 +1092,13 @@ button.primary:hover:not(:disabled) { background: #a32222; border-color: #d0553f
 .sheet { background: #1f242b; border-top-color: var(--brass); }
 .sheet h3 { color: var(--brass); }
 
-/* The phase panel: a dark mat; when it's asking YOU, a torn parchment sheet with the wax seal. */
+/* The phase panel: a dark mat; when it's asking YOU, a parchment card (like the plaques) with the wax seal. */
 .phase-panel { background: var(--mat); border: 1px solid var(--mat-edge); box-shadow: var(--mat-shadow); }
 .phase-panel.asking {
-  border-style: solid; border-width: 14px; border-image: url(/textures/paper.webp) 56 fill / 14px stretch;
-  position: relative; padding-top: 38px;
-  color: var(--ink); box-shadow: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); }
-.phase-panel.asking::before { content: ''; position: absolute; top: 0; left: 50%; width: 34px; height: 34px; margin-left: -17px;
+  position: relative; padding: 44px 16px 16px; color: var(--ink); border: none; border-radius: 10px;
+  background: linear-gradient(#f2e9d4, #e6d8bb);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.4), 0 0 0 1px #b99a5c, 0 0 0 4px rgba(224,189,106,.22), 0 8px 22px rgba(0,0,0,.45); }
+.phase-panel.asking::before { content: ''; position: absolute; top: 8px; left: 50%; width: 32px; height: 32px; margin-left: -16px;
   background: url(/icons/color/resolve.png) center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
 .phase-panel.asking .phase-name { background: #2a2118; color: #efe6d2; }
 .phase-panel.asking .phase-sub { color: var(--ink); }
