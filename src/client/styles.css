@@ -1107,7 +1107,15 @@ button.primary:hover:not(:disabled) { background: #a32222; border-color: #d0553f
 .phase-panel.asking .muted, .phase-panel.asking p, .phase-panel.asking small { color: #4a3a26; }
 .phase-panel.asking button:not(.primary) { background: transparent; color: var(--ink); border: 1.5px solid rgba(35,28,20,.75); }
 .phase-panel.asking button:not(.primary):hover:not(:disabled) { background: rgba(35,28,20,.08); border-color: var(--ink); }
-.phase-panel.asking .duel-box { color: var(--text); }
+.phase-panel.asking .duel-box { color: var(--ink); background: rgba(142,27,27,.07); border: 1px solid rgba(142,27,27,.45); }
+.phase-panel.asking .duel-title { color: var(--wax); font-weight: 700; }
+.phase-panel.asking .duelist { color: var(--ink); }
+.phase-panel.asking .duelist b { color: var(--ink); }
+.phase-panel.asking .duelist small { color: var(--sepia); }
+.phase-panel.asking .duelist.active { background: rgba(142,27,27,.1); outline-color: rgba(142,27,27,.6); }
+.phase-panel.asking .duelist .threat { color: var(--wax); }
+.phase-panel.asking .duelist .icon:not([data-i=resolve]) { color: var(--ink); }
+.duelist-name { font-family: var(--ui-font); font-weight: 700; font-size: 15px; }
 
 /* The log: a dark mat, brass headings, coloured badges. */
 .log { background: var(--mat); color: var(--text); border: 1px solid var(--mat-edge); box-shadow: var(--mat-shadow); }
