@@ -1226,6 +1226,7 @@ button.primary:hover:not(:disabled) { background: #a32222; border-color: #d0553f
 
 /* ── The table, top to bottom: their Home, the City taking the free height, your Home right above the fan. ── */
 .felt { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; padding-bottom: calc(var(--ch) * 0.56 + 14px); }
-.city-wrap { display: flex; min-height: 0; }
-.city-wrap > .city-line { flex: 1; }
+.city-wrap { display: flex; align-items: center; min-height: 0; }
+/* The City keeps its own height (capped by its contents) and sits centred in the free space. */
+.city-wrap > .city-line { flex: 1; align-self: center; align-items: stretch; }
 /* ═════ end of RULEBOOK THEME ═════ */
