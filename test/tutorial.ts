@@ -100,6 +100,31 @@ function playTutorial(g: G, until?: string, log = new Set<number>(), bot = { tur
     'The bot played A Costly Accord, and the learner kept The Forums');
   check(g.find(t.me(g, 'Breastplate')!.uuid) !== null && logged(g, 'equips Breastplate to Kaspar Dietrich'), 'The learner equipped Breastplate');
   check(logged(g, "equips Éventail to Odette Dubois d'Arrent"), 'The bot equipped Éventail');
+  {
+    // The log marks card names, so the page can show the card on hover (Game.addLog, LogEntry.refs).
+    const line = g.log.find((l) => l.text.includes('uses A Costly Accord'))!;
+    const names = (line.refs ?? []).map((r) => line.text.slice(r.at, r.at + r.len));
+    check(names.includes('A Costly Accord') && names.includes("Odette Dubois d'Arrent"), `The log marks the card names in a line (${names.join(', ')})`);
+    const view = g.viewFor('ME');
+    const accord = line.refs!.find((r) => line.text.slice(r.at, r.at + r.len) === 'A Costly Accord')!;
+    check(view.logCards[accord.card]?.def?.name.trim() === 'A Costly Accord', '…and the view carries that card, to show on hover');
+    check(!g.log.some((l) => l.refs?.some((r) => /^(The Forums|Captain|Learner)$/.test(l.text.slice(r.at, r.at + r.len)))), 'Places and player names are not marked as cards');
+  }
+  {
+    // The log's layout hints (LogEntry: act, grp, tone, combat, pressure…), which the page draws as headers and chips.
+    const heads = g.log.filter((l) => l.act);
+    const kinds = heads.map((l) => l.act!.kind);
+    check(['move', 'recruit', 'challenge', 'claim', 'risk', 'equip', 'pass'].every((k) => kinds.includes(k as never)),
+      `Each High Drama action opens a group in the log (${[...new Set(kinds)].join(', ')})`);
+    const ch = heads.find((l) => l.act!.kind === 'challenge')!;
+    check(ch.act!.actor === 'Jean Urbain' && ch.act!.detail === 'Terrell Brandt' && ch.act!.player === 'BOT', 'The challenge header: Jean Urbain → Terrell Brandt, Odette\'s');
+    const inDuel = g.log.filter((l) => l.grp === ch.grp && !l.act);
+    check(inDuel.some((l) => l.text.includes('Greed')) && inDuel.some((l) => l.text.includes('is destroyed')), "The duel's lines, Greed included, sit under the challenge's header");
+    check(inDuel.some((l) => l.combat?.thrust === 5 && l.text.slice(0, l.cut) === 'Terrell Brandt plays Yield'), 'A played combat card carries its values as chips');
+    check(g.log.some((l) => l.pressure?.success && l.tone === 'good') && inDuel.some((l) => l.text.includes('is destroyed') && l.tone === 'bad'), 'Gains are green, losses red');
+    check(g.log.some((l) => l.quiet && l.text === 'Learner passes.'), 'A line its header already says is marked quiet');
+    check(g.log.filter((l) => l.style === 'section').length >= 5 && g.log.some((l) => l.style === 'round'), 'Phase headings and duel rounds are marked');
+  }
   check(logged(g, "Odette Dubois d'Arrent moves to Home"), 'Commanding sent Odette Home');
   check(bot.turns >= 6 && bot.passes === 1, `The bot acted on every turn but its last (${bot.turns} turns, ${bot.passes} pass)`);
   check(g.day === 2 && g.phase === 'planning', `Day 1 is over: now Day ${g.day}, ${g.phase}`);

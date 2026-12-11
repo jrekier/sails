@@ -23,7 +23,7 @@ import { collectRenown, enGarde, move } from '../engine/effects.ts';
 import { cannot, expire } from '../engine/modifiers.ts';
 import { automationOf, scriptFor } from '../engine/registry.ts';
 import { newCtx } from '../engine/abilities.ts';
-import { perform } from './actions.ts';
+import { actOf, perform } from './actions.ts';
 import { PHASES, type Phase } from '../../shared/types.ts';
 import { isRaiderSeat, siegeAssassination, siegeDawn, siegeHighDrama, siegePlunder, undaunted } from '../siege.ts';
 
@@ -211,12 +211,14 @@ function* highDrama(g: Game): Proc {
   while (g.passes < g.players.length && !g.winner) {
     const me = g.player(g.priority)!;
     const action = yield* turn(me.id);
+    g.beginAct(actOf(g, me, action));          // the log groups this action's lines under one header
     const done = yield* perform(g, me, action);
     if (g.winner) return;
-    if (!done) continue;                       // backed out: still their turn
+    if (!done) { g.endAct(); continue; }       // backed out: still their turn
     // "After an Action resolves" (Soline el Gato): every action except passing.
     if (action.kind !== 'pass') yield* happen(g, { type: 'actionResolved', player: me.id, data: { kind: action.kind } }, () => {});
     expire(g, 'action');                       // "until the action resolves" (Fraternité)
+    g.endAct();
     if (g.winner) return;
     g.passes = action.kind === 'pass' ? g.passes + 1 : 0;
     // Extra actions granted by a card ("Take two more actions", "they may perform another action"):

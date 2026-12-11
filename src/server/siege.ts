@@ -40,7 +40,7 @@ import { expire, hasTrait } from './engine/modifiers.ts';
 import { newCtx } from './engine/abilities.ts';
 import { automationOf, scriptFor } from './engine/registry.ts';
 import { declareWinner } from './rules/flow.ts';
-import { perform } from './rules/actions.ts';
+import { actOf, perform } from './rules/actions.ts';
 import { SIEGE } from './cards.ts';
 import { LOCATIONS, SIEGE_DIFFICULTIES, type DeckList, type LocationId } from '../shared/types.ts';
 
@@ -197,10 +197,13 @@ export function* raid(g: Game): Proc {
   if (!c) { g.addLog('The Siege deck is empty: no Raid.'); return; }
   g.discard(c);
   const r = scriptFor(c.def)?.raid;
-  g.addLog(`⚔ Raid: ${c.def.name}${r ? ` (${r.label})` : ''}.`);
-  if (!r) return;
-  const ctx = newCtx(g, c, { type: 'forced', label: r.label, performer: 'none', effect: r.effect }, g.siege!.raiders);
-  yield* r.effect(ctx);
+  // In the log, a Raid is a group of its own, like a player's action: its header, then what it did.
+  g.beginAct({ player: g.siege!.raiders, kind: 'raid', actor: c.def.name.trim(), detail: r?.label }, `⚔ Raid: ${c.def.name}${r ? ` (${r.label})` : ''}.`);
+  if (r) {
+    const ctx = newCtx(g, c, { type: 'forced', label: r.label, performer: 'none', effect: r.effect }, g.siege!.raiders);
+    yield* r.effect(ctx);
+  }
+  g.endAct();
 }
 
 /**
@@ -255,11 +258,13 @@ export function* siegeHighDrama(g: Game): Proc {
   g.addLog(`${me.name} acts. After each of your actions, the Raiders Raid; pass twice in a row to end High Drama.`);
   while (!g.winner) {
     const action = yield* turn(me.id);
+    g.beginAct(actOf(g, me, action));          // the log groups this action's lines under one header
     const done = yield* perform(g, me, action);
     if (g.winner) return;
-    if (!done) continue;                       // backed out: still your turn, no Raid
+    if (!done) { g.endAct(); continue; }       // backed out: still your turn, no Raid
     if (action.kind !== 'pass') yield* happen(g, { type: 'actionResolved', player: me.id, data: { kind: action.kind } }, () => {});
     expire(g, 'action');
+    g.endAct();
     if (g.winner) return;
     g.passes = action.kind === 'pass' ? g.passes + 1 : 0;
     // Extra actions from your cards: you act again (the Raiders still Raid after each action you take).

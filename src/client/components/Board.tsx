@@ -25,6 +25,7 @@ import { DuelArena } from './Duel.tsx';
 import { Coach } from './Coach.tsx';
 import { PhoneMode, usePhone } from '../phone.ts';
 import { PhoneNotice } from './PhoneNotice.tsx';
+import { Log } from './Log.tsx';
 import {
   LOCATIONS, PHASES, type AvailableAction, type CardView, type GameAction, type GameView, type LocationId, type LocationView,
   type PlayerView, type StatName, type ZoneRef,
@@ -265,7 +266,8 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
             <div className="overlay ph-log" onClick={() => setShowLog(false)}>
               <div className="sheet" onClick={(e) => e.stopPropagation()}>
                 <div className="ph-log-head"><h3>Log &amp; chat</h3><button onClick={() => setShowLog(false)}>Close</button></div>
-                <Log game={game} send={send} onSpectatorChat={onSpectatorChat} />
+                {/* On a phone, tapping a card name in the log closes the log and opens that card. */}
+                <Log game={game} send={send} onSpectatorChat={onSpectatorChat} onCard={(c) => { setShowLog(false); inspect(c); }} />
               </div>
             </div>
           )}
@@ -363,7 +365,8 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
         <PhasePanel game={game} picks={picks} setPicks={setPicks} send={send} onHover={canHover ? setHover : () => {}}
           arenaHidden={arenaHidden} showArena={() => setArenaHidden(false)}
           choice={isChoice ? { hidden: choiceHidden, show: () => setChoiceHidden(false) } : null} />
-        <Log game={game} send={send} onSpectatorChat={onSpectatorChat} />
+        <Log game={game} send={send} onSpectatorChat={onSpectatorChat}
+          onHover={canHover ? setHover : undefined} onCard={canHover ? undefined : (c) => setHover((h) => (h?.uuid === c.uuid ? null : c))} />
       </aside>
 
       {pileSheet}
@@ -999,27 +1002,6 @@ function ManualTools({ sel, mine, go }: { sel: Selected; mine: boolean; go: (a: 
         <button onClick={() => { if (confirm('Skip to the next phase? Use only if the game is stuck.')) go({ type: 'nextPhase' }); }}>Skip phase</button>
       </div>
     </div>
-  );
-}
-
-function Log({ game, send, onSpectatorChat }: { game: GameView; send: Send; onSpectatorChat: (text: string) => void }) {
-  const [text, setText] = useState('');
-  const end = useRef<HTMLDivElement>(null);
-  // Braces matter: an effect must return nothing (or a cleanup function).
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [game.log.length]);
-  return (
-    <section className="log">
-      <div className="log-lines">
-        {game.log.map((l, i) => <div key={i} className={`${l.kind} ${l.text.startsWith('──') ? 'divider' : ''} ${l.text.startsWith('⚙') ? 'auto' : ''}`}>{l.text}</div>)}
-        <div ref={end} />
-      </div>
-      {(
-        // Players chat through a game action; spectators through their own message (they can't send actions).
-        <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) { if (game.you) send({ type: 'chat', text }); else onSpectatorChat(text); } setText(''); }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={game.you ? 'Chat…' : 'Chat (as a spectator)…'} />
-        </form>
-      )}
-    </section>
   );
 }
 

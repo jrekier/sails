@@ -269,7 +269,7 @@ function* round(g: Game, d: Duel): Proc {
   const me = d.active!;
   d.stage = 'round'; d.played = null;
   delete d.lethal[me.uuid]; // Lethal lasts until your next round
-  g.addLog(`Round ${d.round}: ${me.def.name}.`);
+  g.addLog(`Round ${d.round}: ${me.def.name}.`, { style: 'round' });
   yield* happen(g, { type: 'roundStart', card: me, amount: d.round, data: { duel: d } }, () => {});
   if (g.duel !== d || !inPlay(g, me)) return;
 
@@ -507,7 +507,9 @@ function* resolveCard(g: Game, d: Duel, me: CardInstance, card: CardInstance): P
   d.pools[me.uuid] -= parried;
   send(v.thrust, 'Thrust');
   if (v.lethal) d.lethal[me.uuid] = true;
-  g.addLog(`${me.def.name} plays ${card.def.name}: ripostes ${ripo}, parries ${parried}, thrusts ${v.thrust}${v.lethal ? ' (Lethal)' : ''}.`);
+  const lead = `${me.def.name} plays ${card.def.name}`; // the log draws the values as chips after it
+  g.addLog(`${lead}: ripostes ${ripo}, parries ${parried}, thrusts ${v.thrust}${v.lethal ? ' (Lethal)' : ''}.`,
+    { cut: lead.length, combat: { riposte: ripo, parry: parried, thrust: v.thrust, lethal: v.lethal || undefined } });
   const wounds = yield* takeThreat(g, d, me);
   d.history.push({ round: d.round, by: me.uuid, card: card.uuid, gambled: d.gambled.includes(card.uuid), riposte: ripo, parry: parried, thrust: v.thrust, lethal: v.lethal, wounds });
 }

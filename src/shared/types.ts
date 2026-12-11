@@ -126,7 +126,37 @@ export interface LocationView {
   cards: CardView[];
 }
 
-export interface LogEntry { time: number; text: string; kind: 'game' | 'chat' }
+/**
+ * A line of the log. `refs` marks the card names in a game line (Game.addLog), so the page can highlight them
+ * and show the card on hover: `at` and `len` are character positions in `text`, `card` the card's id
+ * (its face is in GameView.logCards).
+ */
+export interface LogEntry {
+  time: number; text: string; kind: 'game' | 'chat'; refs?: LogRef[];
+  // ── For the log's layout (Board.tsx, Log). `text` always reads on its own; these only decide how it's drawn. ──
+  /** This line opens a High Drama action (or a Raid): drawn as a header, with its lines (`grp`) indented under it. */
+  act?: LogAct;
+  /** The action this line happened during (the `act` header's `grp`). */
+  grp?: number;
+  /** Red for losses (wounds, destroyed, a failed claim), green for gains (control, Renown, a recruit). */
+  tone?: 'good' | 'bad';
+  /** A phase divider, a duel round, the end of a phase or the game. */
+  style?: 'section' | 'round' | 'end' | 'banner';
+  /** Already said by its action's header ("Learner passes."): not drawn under it. */
+  quiet?: boolean;
+  /** Draw only the first `cut` characters of `text`, then the chips below (combat values, a pressure). */
+  cut?: number;
+  combat?: { riposte: number; parry: number; thrust: number; lethal?: boolean };
+  pressure?: { stat: StatName; mine: number; best: number; success: boolean };
+}
+export interface LogRef { at: number; len: number; card: string }
+/** A High Drama action, as the log's header names it: who (a card's or player's name), what, and where/whom. */
+export interface LogAct {
+  player: string;            // whose action (its dot takes their color)
+  kind: 'move' | 'claim' | 'challenge' | 'recruit' | 'equip' | 'brute' | 'risk' | 'action' | 'pass' | 'raid';
+  actor: string;             // "Kaspar Dietrich", "A Costly Accord", "Captain"
+  detail?: string;           // "The Forums", "Terrell Brandt", "Kaspar Dietrich"
+}
 
 export interface GameView {
   id: string;
@@ -139,6 +169,7 @@ export interface GameView {
   cityDeck: CardView[];
   cityDiscard: CardView[];
   log: LogEntry[];
+  logCards: Record<string, CardView>; // the cards the log names, by card id, to preview on hover (uuid 'log:<id>')
   priority: string | null;   // whose turn it is in High Drama
   prompt: PromptView | null; // what the server is asking YOU right now
   waitingOn: string | null;  // e.g. "Waiting for Bob to respond to the challenge"

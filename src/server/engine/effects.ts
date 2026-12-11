@@ -31,7 +31,7 @@ const where = (g: Game, w: Where | null | undefined) => (w === 'home' ? 'Home' :
 export const ADJACENT: Record<LocationId, LocationId[]> = { docks: ['forums'], forums: ['docks', 'bazaar'], bazaar: ['forums'] };
 export const adjacent = (a: Where, b: Where) => a === 'home' ? b !== 'home' : b === 'home' ? true : ADJACENT[a].includes(b);
 
-export function* move(g: Game, c: CardInstance, to: Where, source: Src, opts: { log?: string } = {}): Proc<boolean> {
+export function* move(g: Game, c: CardInstance, to: Where, source: Src, opts: { log?: string; quiet?: boolean } = {}): Proc<boolean> {
   const from = g.whereIs(c);
   if (!from || from === to) return false;
   // City Under Siege: "Raiders do not have a Home, and therefore any part of an ability that would move a Raider Home is cancelled."
@@ -41,7 +41,7 @@ export function* move(g: Game, c: CardInstance, to: Where, source: Src, opts: { 
   return yield* happen(g, { type: 'move', card: c, from, to, source }, () => {
     if (!inPlay(g, c)) return;
     g.relocate(c, to === 'home' ? g.homeOf(c) : g.location(to)!.cards);
-    g.addLog(opts.log ?? `${c.def.name} moves to ${where(g, to)}.`);
+    g.addLog(opts.log ?? `${c.def.name} moves to ${where(g, to)}.`, { quiet: opts.quiet });
   });
 }
 
@@ -281,7 +281,9 @@ export function* pressure(g: Game, loc: LocationId, player: string, s: StatName,
     const best = Math.max(0, ...Object.entries(t).filter(([id]) => id !== player).map(([, v]) => v));
     data.success = data.force ?? (opts.tieWins ? mine >= best : mine > best);
     data.mine = mine; data.best = best;
-    g.addLog(`Pressure at ${g.location(loc)!.name} with ${s}: ${mine} vs ${best}, ${data.success ? 'success' : 'failure'}.`);
+    const lead = `Pressure at ${g.location(loc)!.name}`; // the log draws the totals as chips after it
+    g.addLog(`${lead} with ${s}: ${mine} vs ${best}, ${data.success ? 'success' : 'failure'}.`,
+      { cut: lead.length, pressure: { stat: s, mine, best, success: data.success } });
   });
   for (const f of data.then) yield* f(data.success);
   return data.success;

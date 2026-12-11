@@ -27,7 +27,7 @@ import { scriptFor } from '../engine/registry.ts';
 import { cannot, modsOf } from '../engine/modifiers.ts';
 import { happen } from '../engine/events.ts';
 import type { Proc } from '../engine/proc.ts';
-import type { AvailableAction, HDAction, LocationId } from '../../shared/types.ts';
+import type { AvailableAction, HDAction, LocationId, LogAct } from '../../shared/types.ts';
 
 export { ADJACENT };
 
@@ -169,14 +169,17 @@ export function* perform(g: Game, me: PlayerState, action: HDAction): Proc<boole
   const costOf = (c: CardInstance, host?: CardInstance) => engineCost(g, c, me.id, host);
   switch (action.kind) {
     case 'pass': {
-      yield* happen(g, { type: 'pass', player: me.id }, () => { g.addLog(`${me.name} passes.`); });
+      yield* happen(g, { type: 'pass', player: me.id }, () => { g.addLog(`${me.name} passes.`, { quiet: true }); }); // the header says it
       return true;
     }
     case 'move': {
       const c = card(action.performer);
       const from = g.whereIs(c);
       if (from !== 'home') yield* engage(g, c, null, { reason: 'move' });
-      yield* move(g, c, action.to, null, { log: `${me.name} moves ${c.def.name} to ${action.to === 'home' ? 'Home' : g.location(action.to)!.name}${from !== 'home' ? ' (engaged)' : ''}.` });
+      yield* move(g, c, action.to, null, {
+        log: `${me.name} moves ${c.def.name} to ${action.to === 'home' ? 'Home' : g.location(action.to)!.name}${from !== 'home' ? ' (engaged)' : ''}.`,
+        quiet: from === 'home', // the log's header already says it; a move that engages keeps its line
+      });
       return true;
     }
     case 'claim': {
@@ -242,6 +245,32 @@ export function* perform(g: Game, me: PlayerState, action: HDAction): Proc<boole
       const ab = abilitiesOf(x)[action.ability];
       return !!ab && (yield* useAbility(g, x, ab, me.id));
     }
+  }
+}
+
+/**
+ * How the log's header names an action (Game.beginAct): who acts, what kind of action, and where or whom.
+ * Called before `perform`, so every card is still where the player saw it.
+ */
+export function actOf(g: Game, me: PlayerState, action: HDAction): LogAct {
+  const name = (uuid: string) => g.find(uuid)?.card.def.name.trim() ?? '?';
+  const place = (to: LocationId | 'home') => (to === 'home' ? 'Home' : g.location(to)!.name);
+  switch (action.kind) {
+    case 'move': return { player: me.id, kind: 'move', actor: name(action.performer), detail: place(action.to) };
+    case 'claim': {
+      const w = g.whereIs(g.find(action.performer)!.card);
+      return { player: me.id, kind: 'claim', actor: name(action.performer), detail: w && w !== 'home' ? place(w as LocationId) : undefined };
+    }
+    case 'challenge': return { player: me.id, kind: 'challenge', actor: name(action.performer), detail: name(action.target) };
+    case 'recruit': return { player: me.id, kind: 'recruit', actor: name(action.target) };
+    case 'equip': return { player: me.id, kind: 'equip', actor: name(action.target), detail: name(action.performer) };
+    case 'playBrute': return { player: me.id, kind: 'brute', actor: name(action.target) };
+    case 'playRisk': return { player: me.id, kind: 'risk', actor: name(action.target) };
+    case 'useAbility': {
+      const c = g.find(action.target)?.card;
+      return { player: me.id, kind: c?.def.type === 'risk' ? 'risk' : 'action', actor: name(action.target) };
+    }
+    case 'pass': return { player: me.id, kind: 'pass', actor: me.name };
   }
 }
 

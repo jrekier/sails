@@ -33,7 +33,7 @@ import { defender, difficultyOf, raidersIdFor, siegeSetup, type SiegeState } fro
 import {
   LOCATIONS, PHASES,
   type CardView, type DeckList, type GameAction, type GameView, type LocationId,
-  type LogEntry, type Phase, type PlayerZone, type PromptView, type ZoneRef,
+  type CardDef, type LogAct, type LogEntry, type LogRef, type Phase, type PlayerZone, type PromptView, type ZoneRef,
 } from '../shared/types.ts';
 
 export type { CardInstance };
@@ -206,6 +206,7 @@ export class Game {
     // The id comes from the game's own generator: random-looking (it must not reveal the card), but the same on a replay.
     const c: CardInstance = { uuid: idFrom(this.rand), def, owner, controller: owner, faceDown: false, engaged: false, wounds: 0, attachments: [], mods: {} };
     bindCard(c, this);
+    this.noteName(def);
     return c;
   }
 
@@ -631,6 +632,7 @@ export class Game {
       cityDeck: this.cityDeck.map((c) => show(c, false)),
       cityDiscard: this.cityDiscard.map(pub),
       log: this.log.slice(-200),
+      logCards: this.logCards(this.log.slice(-200)),
       prompt: prompt ? {
         id: prompt.id, title: prompt.title, text: prompt.text, buttons: prompt.buttons, select: prompt.select,
         reveal: prompt.reveal,
@@ -675,7 +677,84 @@ export class Game {
   /** You may handle your own cards and shared City cards. */
   canTouch(me: PlayerState, c: CardInstance) { return c.controller === null || c.controller === me.id; }
   name(c: CardInstance) { return c.faceDown ? 'a facedown card' : c.def.name; }
-  addLog(text: string) { this.log.push({ time: Date.now(), kind: 'game', text }); }
+  /**
+   * Add a line to the log. `extra` carries layout hints (LogEntry): what the line is, numbers to draw as chips.
+   * Lines written during a High Drama action (between beginAct and endAct) are grouped under that action.
+   */
+  addLog(text: string, extra: Partial<Pick<LogEntry, 'style' | 'quiet' | 'cut' | 'combat' | 'pressure' | 'tone'>> = {}) {
+    const e: LogEntry = { time: Date.now(), kind: 'game', text, ...extra };
+    const refs = this.cardRefs(text);
+    if (refs.length) e.refs = refs;
+    const tone = extra.tone ?? toneOf(text);
+    if (tone) e.tone = tone;
+    if (!e.style) {
+      if (text.startsWith('──')) e.style = 'section';
+      else if (/^[🏆🏁]/u.test(text)) e.style = 'banner';
+      else if (/High Drama ends\.$/.test(text)) e.style = 'end';
+    }
+    if (this.actGroup !== null) e.grp = this.actGroup;
+    this.log.push(e);
+  }
+
+  // ── Actions in the log ──────────────────────────────────────
+  // Each High Drama action opens a group in the log: a header line ("Kaspar Dietrich · Move → The Forums") and
+  // every line written until it's over (costs, Reactions, the duel…) under it. highDrama (flow.ts) and the
+  // solo mode's loop (siege.ts) call beginAct before `perform` and endAct once the action has fully resolved.
+  private actGroup: number | null = null;
+  beginAct(act: LogAct, text?: string) {
+    this.actGroup = null;
+    const kind = act.kind[0].toUpperCase() + act.kind.slice(1);
+    this.addLog(text ?? `${act.actor} · ${kind}${act.detail ? ` → ${act.detail}` : ''}`);
+    const head = this.log[this.log.length - 1];
+    head.act = act;
+    this.actGroup = this.log.length - 1; // the header's index: unique, and the same on a replay
+    head.grp = this.actGroup;
+  }
+  endAct() { this.actGroup = null; }
+
+  // ── Card names in the log ───────────────────────────────────
+  // The log is plain sentences ("Odette uses A Costly Accord…"). So that the page can show the card behind a name,
+  // each game line notes where the names of this game's cards stand in it (LogEntry.refs). Only cards that exist
+  // in this game count (every card made by `make`), which keeps a short name like "Greed" from matching in other
+  // games. Longer names are tried first, so "Odette Dubois d'Arrent" wins over a card called "Odette", and a
+  // name must stand as a whole word ("Yield" not inside "Yielding"). A log line only names a card once it is
+  // public, so this reveals nothing.
+  private defsByName = new Map<string, CardDef>();
+  private namesLongestFirst: string[] | null = null;
+  private noteName(def: CardDef) {
+    const name = def.name.trim(); // some SailsDB names have trailing spaces
+    if (name.length < 3 || this.defsByName.has(name)) return;
+    this.defsByName.set(name, def);
+    this.namesLongestFirst = null; // rebuilt on the next log line
+  }
+  private cardRefs(text: string): LogRef[] {
+    if (!this.defsByName.size) return [];
+    this.namesLongestFirst ??= [...this.defsByName.keys()].sort((a, b) => b.length - a.length);
+    const refs: LogRef[] = [];
+    const taken = (at: number, len: number) => refs.some((r) => at < r.at + r.len && r.at < at + len);
+    const wordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch);
+    for (const name of this.namesLongestFirst) {
+      for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + name.length)) {
+        if (wordChar(text[at - 1]) || wordChar(text[at + name.length]) || taken(at, name.length)) continue;
+        refs.push({ at, len: name.length, card: this.defsByName.get(name)!.id });
+      }
+    }
+    return refs.sort((a, b) => a.at - b.at);
+  }
+  /** The faces of the cards the visible log names (GameView.logCards). */
+  private logCards(lines: LogEntry[]): Record<string, CardView> {
+    const out: Record<string, CardView> = {};
+    for (const l of lines) for (const r of l.refs ?? []) {
+      if (out[r.card]) continue;
+      const def = ALL_CARDS.get(r.card);
+      if (!def) continue;
+      const v: CardView = { uuid: `log:${def.id}`, owner: null, controller: null, faceDown: false, engaged: false, wounds: 0, def, auto: automationOf(def) };
+      const manual = scriptFor(def)?.manual;
+      if (manual) v.manual = manual;
+      out[r.card] = v;
+    }
+    return out;
+  }
 
   /** A spectator's chat line: in the log, marked as from a spectator. Spectators can't do anything else. */
   spectatorChat(id: string, text: string) {
@@ -694,4 +773,14 @@ export class Game {
     if (connected && last?.kind === 'game' && last.text === `${p.name} disconnected.`) { this.log.pop(); return; }
     this.addLog(`${p.name} ${connected ? 'reconnected' : 'disconnected'}.`);
   }
+}
+
+/**
+ * Red or green in the log, read from the sentence: losses red, gains green. Kept to unmistakable wordings,
+ * so a line nobody listed stays neutral rather than wrongly colored.
+ */
+export function toneOf(text: string): 'good' | 'bad' | undefined {
+  if (/💀| is destroyed| suffers \d+ wounds?|claim fails|, failure\.|refuses the challenge|goes to The Locker \(over/u.test(text)) return 'bad';
+  if (/, success\.$| controls The | collects \d+ Renown| recruits |joins .*'s Crew|heals \d+ wound/.test(text)) return 'good';
+  return undefined;
 }
