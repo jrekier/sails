@@ -108,6 +108,17 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
   // A new duel always opens the arena.
   const duelKey = game.duel ? `${game.duel.challenger}-${game.duel.target}` : null;
   useEffect(() => setArenaHidden(false), [duelKey]);
+  // The arena lies over the City. When a question during the duel asks you to tap a card in the City
+  // (say, the performer of a Reaction: "Greed: choose your performer"), fold the arena so you can see it,
+  // and open it again once that question is answered.
+  const arenaAuto = useRef(false);
+  useEffect(() => {
+    if (!game.duel) { arenaAuto.current = false; return; }
+    const inArena = new Set([game.duel.challenger, game.duel.target]);
+    const wantsCity = game.locations.some((l) => l.cards.some((c) => !inArena.has(c.uuid) && game.prompt?.select?.uuids.includes(c.uuid)));
+    if (wantsCity) { setArenaHidden(true); arenaAuto.current = true; }
+    else if (arenaAuto.current) { setArenaHidden(false); arenaAuto.current = false; }
+  }, [game.prompt?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const me = game.players.find((p) => p.id === (game.you ?? pov)) ?? game.players[0];
   const opp = game.players.find((p) => p !== me);

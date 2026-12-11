@@ -1,5 +1,5 @@
-// Play one lesson of the tutorial series with its demos and print every step and log line:
-//   npx tsx test/play-lesson.ts montaigne      (REAL=1 uses data/cards.json instead of the test fixture)
+// Play the tutorial with its demos and print every step and log line:
+//   npx tsx test/play-tutorial.ts basic      (REAL=1 uses data/cards.json instead of the test fixture)
 export {};
 process.env.SAVE_DIR = '/tmp/sim-saves';
 process.env.CARDS_FILE = process.env.REAL ? "" : new URL("./fixtures/cards.json", import.meta.url).pathname;

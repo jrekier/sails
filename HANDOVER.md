@@ -16,7 +16,7 @@ A web app for playing **7th Sea: City of Five Sails** online, modelled on Jigoku
 
 - **Stack:** a TypeScript monorepo. The server is Node with Express 5 and Socket.IO; the client is React and Vite. Everything runs with `tsx`.
 - `npm run dev` runs the server and client.
-- `npm test` runs ten suites: rules, two-players, sailsdb, practice, engine, real-cards, save, tutorial, siege and tutorial-siege. All of them pass at handover (531 checks, 5 Dec 2026). If two-players hangs, a server from an earlier interrupted run still holds port 3999: kill it (`pkill -f src/server/index.ts`).
+- `npm test` runs ten suites: rules, two-players, sailsdb, practice, engine, real-cards, save, tutorial, siege and tutorial-siege. All of them pass at handover (11 Dec 2026). If two-players hangs, a server from an earlier interrupted run still holds port 3999: kill it (`pkill -f src/server/index.ts`).
 - `npx tsc --noEmit` is the type check.
 - `npm run build && npm start` runs production mode on port 3001. Set `PORT=…` to change the port.
 - **Where tests can run:** the Mac's `node_modules` is built for macOS, so tests don't run in a Linux shell on the Mac. To run tests, get the code into the cloud workspace (`git clone https://github.com/jrekier/sails.git` works if the Mac has nothing unpushed; compare `git log` on both; or tar the folder into the git-ignored `Claude outputs/` and stage that one file) and run `npm install` there (Linux). Then sync the changed files back to the Mac. Before overwriting a file on the Mac, check it hasn't changed there since you staged it (md5 sums of the originals). Deleting is off in the Mac's folder, so `tar` can't replace files there: extract elsewhere and `cat` each file over the original.
@@ -27,7 +27,7 @@ A web app for playing **7th Sea: City of Five Sails** online, modelled on Jigoku
     - A scratch script creates a `Game` and `track()`s it into a temp `SAVE_DIR`.
     - It seats `publicId(secret)` and a bot (or, for City Under Siege, the Raiders: `raidersDeck(tier)`), and lets `botStep` play to the wanted moment.
     - Start the server with that `SAVE_DIR` and `BOT_DELAY=99999999`, and open the page with `playerId = secret` and `table = <game id>` in localStorage.
-  - Or click through a lesson from the lobby's picker (5 Dec 2026). Click cards with `force=True`: an attachment's peek strip covers part of its character.
+  - Or click through the tutorial from the lobby (11 Dec 2026: a Playwright script with one handler per step title). Click cards with `force=True`: an attachment's peek strip covers part of its character.
   - Look at the screenshots. Several layout bugs were only caught that way.
 
 ## Architecture in one breath
@@ -102,16 +102,14 @@ Devil Jonah's Bones (gamble from the bottom), Forged for Battle, Smuggling Run a
 
 The lobby's **🎓 Learn to play** plays a guided first Day: Kaspar (Eisen) against a scripted Odette bot (Montaigne), with stacked decks, built from the Learn to Play book's examples (Pine Box has no scripted tutorial). 34 steps: Planning, Move, Recruit with Parley, Claim, a duel with a Technique and a gamble, Plunder, Dusk. Then the game continues as a normal bot game. Code: `src/server/tutorial.ts`, `src/client/components/Coach.tsx`; tests: `test/tutorial.ts`. See HOW_IT_WORKS.md, *The tutorial*. It also fixed two UI bugs: scripted Technique/Maneuver buttons were never shown in the duel's resolve panel, and the Approach drawer stayed open after Planning.
 
-## Tutorial series (done, 5 Dec 2026, on the Mac, not yet committed)
+## One tutorial, with an opponent that plays (done, 11 Dec 2026)
 
-The lobby's **🎓 Learn to play** panel is now a picker of five lessons, one per faction, ticked off as you finish them (localStorage `lessonsDone`):
-1. Eisen (Kaspar): the basics, the first Day above.
-2. Montaigne (Odette): duels: accept, refuse, intervene (Musketeers without engaging), Maneuvers and their costs.
-3. Ussura (Yevgeni): attachments: from hand and from the City, slots, Grandfather's Hammer as a Lethal combat card.
-4. Vodacce (Don Constanzo): characters from hand: Brutes, Red Hand Thugs, the Don's +1 in pressures.
-5. Castille (Soline): Risks, Reactions (and cancelling with one), a Dominance Victory.
-
-Jeremy asked for exactly five, with the mechanics folded into the factions. Lessons 2–5 start from a Day 2 position (`dayTwo()` in `src/server/lessons.ts`) and run 13–16 steps. Every action step has a `demo`; `test/tutorial.ts` plays all five through. `npx tsx test/play-lesson.ts <kind>` prints a lesson step by step. Summary in the Project doc `claude/tutorial-series.md`; full write-up in HOW_IT_WORKS.md, *The lesson series*. (The Project's copy of HOW_IT_WORKS.md is now too long to re-upload from a session; the Mac's file is the current one.)
+Jeremy found the five-lesson series (5 Dec) worthless: the bots passed on almost every turn. He chose **one very good tutorial** instead, running to Day 2's Planning, where the learner picks a new scheme and character freely.
+- **Removed:** lessons 2–5 (`src/server/lessons.ts`), the lobby's lesson picker, `lobby:lessons`, `LessonInfo`, `GameView.tutorialDone`, the "Lesson N" badge. The lobby is back to a single **🎓 Learn to play** button.
+- **New tutorial** (`STEPS`, `basicSetup()` and `basicBot` in `src/server/tutorial.ts`), 38 steps. Odette acts on every turn: she contests The Forums with Jean and then herself, challenges Terrell, uses her Reaction (cancelled by your Greed), plays A Costly Accord, equips Éventail, and passes only once your Commanding has sent her Home. You also recruit with parley, duel with a Technique and a gamble, claim, and equip Breastplate.
+- **Kept:** `tutorialSetup()` (the old decks), because the City Under Siege tutorial uses its hand. The siege tutorial is unchanged.
+- **UI fix:** during a duel, a question that asks you to tap a card in the City (Greed's performer) now folds the duel arena out of the way (`arenaAuto` in `Board.tsx`).
+- **Tests:** `test/tutorial.ts` plays it with each step's `demo` and checks the bot took 6 turns and passed once. `npx tsx test/play-tutorial.ts basic` prints it step by step. All 10 suites pass; clicked through in Chrome with screenshots.
 
 ## GitHub repo (4 Dec 2026)
 
@@ -142,7 +140,7 @@ Phones and upright tablets get their own table (`src/client/phone.ts` decides; `
   - A network check in `test/practice.ts`.
   - Screenshots: desktop (High Drama, a Raider duel, an Appeal to Drama question, the lobby) and a phone.
 - **Tutorial.** The siege panel's **🎓 Learn City Under Siege** button starts a guided first Day: 26 steps at Squall difficulty, with Kaspar again.
-  - `src/server/tutorial-siege.ts` uses the guide of `tutorial.ts`, with `Tutorial.kind` set to `'siege'` (it's a `Lesson` outside the numbered series).
+  - `src/server/tutorial-siege.ts` uses the guide of `tutorial.ts`, with `Tutorial.kind` set to `'siege'`.
   - There's no bot. Instead, `Step.stack` puts the Siege cards the next Raid needs on top of the Siege deck when a step begins.
   - Tested in `test/tutorial-siege.ts`, and checked in the browser.
 - **Bug found.** Siege cards leaked into normal games through "all cards" lists (Reis became a pickable Leader in the quick decks). The quick decks now skip `deck: 'siege'` (HOW_IT_WORKS.md, *Bugs found*).
@@ -153,14 +151,15 @@ Phones and upright tablets get their own table (`src/client/phone.ts` decides; `
 
 ## Next task
 
-- **Commit and push** the tutorial series from the Mac (new files `src/server/lessons.ts` and `test/play-lesson.ts`).
+- **Commit and push** the new tutorial from the Mac (`git add -A`: it deletes `src/server/lessons.ts` and renames `test/play-lesson.ts` to `test/play-tutorial.ts`). Play it once yourself.
 - **Railway deploy:** New Project → Deploy from GitHub repo → `jrekier/sails`. Then Generate Domain, a Volume at `/data` with `SAVE_DIR=/data/saves`, the healthcheck at `/health`, and one replica.
 - **Card work left:**
   - Check the 14 shorthand cards against the printed cards. The image host is blocked from the cloud workspace and the Mac's shell; the built-in browser or photos would work.
   - Pine Box's answers to the open questions.
 - **Small ideas:**
   - The location card images don't load (the image host isn't reachable from here); check them on the Mac.
-  - Phone layout: try it on a real phone, including the lessons.
+  - Phone layout: try it on a real phone, including the tutorial.
+  - Coached play: after the tutorial, optional tips during a normal bot game (proposed 11 Dec, not decided).
   - Solo: a smarter defender bot, and flags on solo-useless cards.
 
 ## Links

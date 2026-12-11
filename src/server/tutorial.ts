@@ -44,24 +44,20 @@ import { ALL_CARDS, CITY_DECK, SAMPLE_DECKS } from './cards.ts';
 import { stat } from './rules/stats.ts';
 import type { AvailableAction, DeckList, GameAction, HDAction, TutorialView } from '../shared/types.ts';
 import { SIEGE_STEPS } from './tutorial-siege.ts';
-import { MONTAIGNE, USSURA, VODACCE, CASTILLE } from './lessons.ts';
+
+/** Which tutorial: the basic one (a guided Day against Odette), or the first Day of City Under Siege. */
+export type TutorialKind = 'basic' | 'siege';
 
 /**
- * Which tutorial. The five lessons of the series, one per faction (1 = the basics, then one mechanic each),
- * and the first Day of City Under Siege.
- */
-export type TutorialKind = 'basic' | 'montaigne' | 'ussura' | 'vodacce' | 'castille' | 'siege';
-
-/**
- * One lesson of the series. The basic lesson starts at Day 1 Dawn; the others start from a position set up
- * on Day 2 (`position`), so each one only teaches its own mechanic.
+ * One tutorial: its steps, decks, bot and farewell. (Named "lesson" since the five-lesson series of 5 Dec 2026,
+ * replaced on 11 Dec by the single basic tutorial; `position` could start a tutorial mid-game, and is unused now.)
  */
 export interface Lesson {
   kind: TutorialKind;
-  number: number;          // 1–5 (0: the siege tutorial, outside the series)
+  number: number;          // 1: the basic tutorial, 0: the siege tutorial
   title: string;           // what it teaches
   faction: string;         // the faction it showcases
-  blurb: string;           // one line for the lesson picker
+  blurb: string;           // one line describing it
   steps: Step[];
   /** The decks (stacked: top cards first), the City Deck, and the bot's name. */
   setup: () => { learner: DeckList; bot: DeckList; cityDeck: string[]; botName: string };
@@ -101,16 +97,13 @@ export function factionDeck(leaderId: string, top: string[]): string[] {
 
 /** True if the tutorial's cards are all in the database (real SailsDB cards, not placeholders). */
 export function tutorialAvailable(): boolean {
-  try { tutorialSetup(); return true; } catch { return false; }
+  try { tutorialSetup(); basicSetup(); return true; } catch { return false; }
 }
 
-/** The lessons whose cards are all in the database, for the lesson picker. */
-export function availableLessons(): { kind: TutorialKind; number: number; title: string; faction: string; blurb: string }[] {
-  return SERIES.filter((l) => { try { l.setup(); return true; } catch { return false; } })
-    .map(({ kind, number, title, faction, blurb }) => ({ kind, number, title, faction, blurb }));
-}
-
-/** Everything a tutorial game is created with. */
+/**
+ * Kaspar's deck from the first version of the tutorial (4 Dec 2026). The City Under Siege tutorial still uses it:
+ * its steps count on this hand (tutorial-siege.ts).
+ */
 export function tutorialSetup(): { learner: DeckList; bot: DeckList; cityDeck: string[] } {
   const kaspar = idOf('Kaspar Dietrich', 'leader');
   const odette = idOf("Odette Dubois d'Arrent", 'leader');
@@ -287,7 +280,6 @@ export class Tutorial {
     if (!this.active) return null;
     const s = this.current;
     return {
-      lesson: this.kind, lessonTitle: this.lesson.number ? `Lesson ${this.lesson.number} · ${this.lesson.faction}` : this.lesson.title,
       step: this.step + 1, total: this.steps.length, title: s.title,
       text: typeof s.text === 'function' ? s.text(g, this) : s.text,
       glow: (s.glow?.(g, this) ?? []).filter((x): x is string => !!x),
@@ -305,46 +297,6 @@ export class Tutorial {
   botMove(g: Game): GameAction | null {
     if (!this.active || !this.lesson.bot) return null; // the siege tutorial has no bot
     return this.lesson.bot(g, this);
-  }
-}
-
-/** The bot's script in lesson 1: Épée Sanglante and Jean, move Jean, move Odette, claim The Docks; in the duel, two set cards. */
-function basicBot(g: Game, t: Tutorial): GameAction | null {
-  {
-    const p = g.promptFor(t.bot);
-    const reply = (choice: string, uuids: string[] = []): GameAction => ({ type: 'respond', promptId: p!.id, choice, uuids });
-    if (p) {
-      const ids = p.buttons.map((b) => b.id);
-      if (p.title.startsWith('Planning')) {
-        return reply('choose', [t.them(g, 'Épée Sanglante')!.uuid, t.jean(g)!.uuid]);
-      }
-      if (p.title.includes('Épée Sanglante') && ids.includes('docks')) return reply('docks');
-      if (p.title.startsWith('Reaction?')) return reply('pass');
-      if (ids.includes('accept') && ids.includes('refuse')) return reply('accept');
-      // Duel rounds: round 1 Valiant Spirit, round 3 Status Matters, later nothing.
-      if (ids.includes('play') && ids.includes('gamble')) {
-        const d = g.duel!;
-        const card = d.round === 1 ? t.them(g, 'Valiant Spirit') : d.round === 3 ? t.them(g, 'Status Matters') : undefined;
-        if (card && p.select?.uuids.includes(card.uuid)) return reply('play', [card.uuid]);
-        return ids.includes('skip') ? reply('skip') : reply('gamble');
-      }
-      // Resolving a combat card: Jean's Technique in round 1, nothing else.
-      if (ids.includes('resolve')) {
-        const tech = p.buttons.find((b) => b.label.startsWith('Technique: Jean Urbain'));
-        return g.duel?.round === 1 && tech ? reply(tech.id) : reply('resolve');
-      }
-      if (p.title.startsWith('Pay ') && ids.includes('cancel')) return reply('cancel');
-      return null; // anything else: the normal bot knows how to answer
-    }
-    if (g.priority !== t.bot) return null;
-    const jean = t.jean(g), odette = t.odette(g);
-    const act = (action: HDAction): GameAction => ({ type: 'act', action });
-    if (jean && g.whereIs(jean) === 'home') return act({ kind: 'move', performer: jean.uuid, to: 'forums' });
-    if (odette && g.whereIs(odette) === 'home') return act({ kind: 'move', performer: odette.uuid, to: 'docks' });
-    if (odette && g.whereIs(odette) === 'docks' && !odette.engaged && g.location('docks')!.controller !== t.bot) {
-      return act({ kind: 'claim', performer: odette.uuid });
-    }
-    return act({ kind: 'pass' });
   }
 }
 
@@ -367,17 +319,171 @@ export function roundText(g: Game, i: number): string {
   return `${who} played <b>${card}</b>${h.gambled ? ' (gambled)' : ''}: ${parts}, and took ${n(h.wounds, 'wound')}.`;
 }
 
-const threat = (g: Game, c: CardInstance | undefined) => (c && g.duel?.pools[c.uuid]) ?? 0;
+
+// ── Building blocks for steps and bots ──────────────────────
+
+/** A deck from names: the Leader, five characters, five schemes, and the top of the Faction Deck. */
+function deck(name: string, leader: string, characters: string[], schemes: string[], top: string[]): DeckList {
+  const lid = idOf(leader, 'leader');
+  return {
+    name, leader: lid,
+    approach: [...characters.map((c) => idOf(c, 'character')), ...schemes.map((s) => idOf(s, 'scheme'))],
+    faction: factionDeck(lid, top.map((c) => idOf(c))),
+  };
+}
+
+/** The City Deck: these three on The Docks, The Forums and The Grand Bazaar at Dawn, the rest shuffled. */
+function city(first: string[]): string[] {
+  const ids = first.map((c) => idOf(c));
+  return [...ids, ...shuffled(CITY_DECK.filter((id) => !ids.includes(id)))];
+}
+
+/** The learner's answer to Planning. */
+const plan = (scheme: string, character: string) => (g: Game, t: Tutorial): GameAction | null => {
+  const p = t.ask(g);
+  if (!p?.title.startsWith('Planning')) return null;
+  return { type: 'respond', promptId: p.id, choice: 'choose', uuids: [t.me(g, scheme)!.uuid, t.me(g, character)!.uuid] };
+};
+const planCheck = (scheme: string, character: string) => (p: Prompt, _c: string, uuids: string[], g: Game, t: Tutorial) => {
+  if (!p.title.startsWith('Planning')) return null;
+  const want = [t.me(g, scheme)?.uuid, t.me(g, character)?.uuid];
+  return uuids.length === 2 && want.every((u) => u && uuids.includes(u)) ? null : `For this lesson, pick ${scheme} and ${character}.`;
+};
+
+/** A High Drama action from the learner's menu, as a demo. */
+const act = (pick: (a: HDAction, g: Game, t: Tutorial) => boolean) => (g: Game, t: Tutorial): GameAction | null => {
+  const a = g.viewFor(t.learner).actions.find((x) => pick(x.action, g, t));
+  return a ? { type: 'act', action: a.action } : null;
+};
+/** An answer to the learner's current question, as a demo (null if the question isn't there yet). */
+const answer = (title: string, choice: (p: Prompt, g: Game, t: Tutorial) => string | null, uuids: (p: Prompt, g: Game, t: Tutorial) => string[] = () => []) =>
+  (g: Game, t: Tutorial): GameAction | null => {
+    const p = t.ask(g);
+    if (!p || !p.title.includes(title)) return null;
+    const c = choice(p, g, t);
+    return c === null ? null : { type: 'respond', promptId: p.id, choice: c, uuids: uuids(p, g, t) };
+  };
+const button = (p: Prompt, label: string) => p.buttons.find((b) => b.label.startsWith(label))?.id ?? null;
+
+const isAct = (a: HDAction, kind: HDAction['kind'], performer?: CardInstance, extra: (a: HDAction) => boolean = () => true) =>
+  a.kind === kind && (!performer || ('performer' in a && a.performer === performer.uuid)) && extra(a);
+/** A printed value as a number (a dash counts as 0). */
+const num = (x: unknown) => (typeof x === 'number' ? x : 0);
+const threatOf = (g: Game, c: CardInstance | undefined) => (c && g.duel?.pools[c.uuid]) ?? 0;
+
+/**
+ * A scripted bot: what it picks in Planning, its turns, and how it answers duels. Anything it isn't told about:
+ * pass a Reaction, cancel a payment, let the normal bot decide the rest.
+ */
+interface BotScript {
+  plan: [scheme: string, character: string];  // Day 1 only: later Days, the normal bot picks
+  /** Paying a cost: discard these cards first (by name). */
+  pay?: string[];
+  /** A Reaction prompt: which button (null: pass). */
+  react?: (p: Prompt, g: Game, t: Tutorial) => string | null;
+  turn: (g: Game, t: Tutorial) => HDAction | null;          // null: pass
+  respond?: 'accept' | 'refuse';
+  /** The duel: which card from hand this round (null: gamble if allowed, else play nothing). */
+  card?: (g: Game, t: Tutorial) => CardInstance | undefined;
+  /** Use this Technique / Maneuver button when resolving (by label start), if offered. */
+  resolve?: (g: Game, t: Tutorial) => string | null;
+  other?: (p: Prompt, g: Game, t: Tutorial) => string | null; // any other question: a button id (null: default bot)
+  /** A question that selects cards (a performer, a target): which cards. */
+  pick?: (p: Prompt, g: Game, t: Tutorial) => string[] | null;
+}
+function scripted(s: BotScript) {
+  return (g: Game, t: Tutorial): GameAction | null => {
+    const p = g.promptFor(t.bot);
+    if (p) {
+      const reply = (choice: string, uuids: string[] = []): GameAction => ({ type: 'respond', promptId: p.id, choice, uuids });
+      const ids = p.buttons.map((b) => b.id);
+      if (p.title.startsWith('Planning')) return g.day === 1 ? reply('choose', [t.them(g, s.plan[0])!.uuid, t.them(g, s.plan[1])!.uuid]) : null;
+      if (p.title.startsWith('Reaction?')) return reply(s.react?.(p, g, t) ?? 'pass');
+      if (ids.includes('accept') && (ids.includes('refuse') || ids.includes('intervene'))) return reply(s.respond === 'refuse' && ids.includes('refuse') ? 'refuse' : 'accept');
+      if (ids.includes('play') && (ids.includes('gamble') || ids.includes('skip'))) {
+        const c = s.card?.(g, t);
+        if (c && p.select?.uuids.includes(c.uuid)) return reply('play', [c.uuid]);
+        return ids.includes('skip') ? reply('skip') : ids.includes('gamble') ? reply('gamble') : reply('play', [p.select!.uuids[0]]);
+      }
+      if (ids.includes('resolve')) {
+        const want = s.resolve?.(g, t);
+        const b = want ? p.buttons.find((x) => x.id.startsWith('ab:') && x.label.startsWith(want)) : undefined;
+        return reply(b ? b.id : 'resolve');
+      }
+      const other = s.other?.(p, g, t);
+      if (other) return reply(other);
+      if (p.title.startsWith('Pay ') && s.pay && p.select) {
+        const c = g.player(t.bot)!.zones.hand.find((x) => s.pay!.includes(x.def.name.trim()) && p.select!.uuids.includes(x.uuid));
+        if (c) return reply('pay', [c.uuid]);
+      }
+      const picked = p.select ? s.pick?.(p, g, t) : null;
+      if (picked) return reply(p.buttons.find((b) => b.primary)?.id ?? p.buttons[0].id, picked);
+      if (p.title.startsWith('Pay ') && ids.includes('cancel')) return reply('cancel');
+      return null;
+    }
+    if (g.priority !== t.bot || !g.awaitingTurn) return null;
+    const a = s.turn(g, t);
+    return { type: 'act', action: a ?? { kind: 'pass' } };
+  };
+}
+
+const watching = (title: string, text: string, done: Step['done']): Step => ({ title, text, watch: true, done });
+
+// ── The tutorial's decks ─────────────────────────────────────
+
+/**
+ * Everything the tutorial is created with. Kaspar (Eisen, the learner) against Odette (Montaigne, the bot).
+ * The top cards are the lesson: your Day 1 hand, the two cards your gamble reveals, Odette's hand, and the
+ * three City cards of Day 1's Dawn. Everything below is shuffled once, here.
+ */
+export function basicSetup(): { learner: DeckList; bot: DeckList; cityDeck: string[]; botName: string } {
+  return {
+    learner: deck('Kaspar Dietrich · tutorial deck', 'Kaspar Dietrich',
+      ['Terrell Brandt', 'Philip Hase', 'Rosine Friese', 'Otto Streit', 'Wilhelm Dünst'],
+      ['Suffer Not the Wicked', "Kaspar's Occupation", 'Armed and Marshaled', 'The Song of Eisen', 'Forged for Battle'],
+      // Day 1 hand (Kaspar's Panache 6), then the two cards the duel's gamble reveals.
+      ['Yield', 'Greed', 'Breastplate', 'Commanding', 'Stratege', 'Seek Each Devil', 'Iron Reply', 'Fight Through the Pain']),
+    bot: deck("Odette Dubois d'Arrent · tutorial deck", "Odette Dubois d'Arrent",
+      ['Jean Urbain', 'Henri Michelet', 'Bastien Girard', 'Aimée Barrere', 'Maxime de Lafayette'],
+      ['Épée Sanglante', 'Sworn Swords', 'Tea and Cakes', 'Hour of Blood', 'Diplomatic Envoy'],
+      // Day 1 hand: Odette's Panache 7, −1 from Épée Sanglante = 6.
+      ['Valiant Spirit', 'A Costly Accord', 'Éventail', 'Gallant Deeds', 'Disarm', 'Status Matters']),
+    // Dawn deals the top card to The Docks, The Forums, The Grand Bazaar, in that order.
+    cityDeck: city(['Knives Out', 'Angeline Demone', 'Guild Triskelion']),
+    botName: '🤖 Odette (tutorial bot)',
+  };
+}
+
+// ── Who's who ────────────────────────────────────────────────
+
+const kaspar = (g: Game, t: Tutorial) => t.me(g, 'Kaspar Dietrich');
+const terrell = (g: Game, t: Tutorial) => t.me(g, 'Terrell Brandt');
+const angeline = (g: Game, t: Tutorial) => t.city(g, 'Angeline Demone');
+const jean = (g: Game, t: Tutorial) => t.them(g, 'Jean Urbain');
+const odette = (g: Game, t: Tutorial) => t.them(g, "Odette Dubois d'Arrent");
+const forums = (g: Game) => g.location('forums')!;
+const myTurn = (g: Game, t: Tutorial) => g.priority === t.learner && g.awaitingTurn && !g.prompts.length;
+const inHand = (g: Game, t: Tutorial, name: string) => g.player(t.learner)!.zones.hand.find((c) => c.def.name.trim() === name);
+/** Influence at The Forums, per side. */
+const forumsTotals = (g: Game, t: Tutorial) => {
+  const sum = (who: string) => forums(g).cards.filter((c) => c.controller === who && c.def.type !== 'event' && c.def.type !== 'attachment')
+    .reduce((s, c) => s + num(stat(c, 'influence')), 0);
+  return { mine: sum(t.learner), theirs: sum(t.bot) };
+};
+/** The learner's answer with these cards selected and the question's main button. */
+const pick = (p: Prompt, uuids: string[]): GameAction => ({ type: 'respond', promptId: p.id, choice: p.buttons.find((b) => b.primary)?.id ?? p.buttons[0].id, uuids });
 
 // ── The steps ────────────────────────────────────────────────
+// One Day and a bit: from Day 1's Dawn to Day 2's Planning. The bot acts on every turn of High Drama:
+// it contests The Forums, challenges Terrell (with Odette's Reaction on top), plays a Risk against you,
+// equips an attachment, and only passes once it has nothing left.
 
 const STEPS: Step[] = [
   {
     title: 'Welcome to Five Sails',
     next: "Let's go",
-    text: 'This guided game teaches <b>7th Sea: City of Five Sails</b> by playing its first Day with you. '
-      + 'You lead <b>Kaspar Dietrich</b> (Eisen); the bot plays <b>Odette Dubois d\'Arrent</b> (Montaigne). '
-      + 'The cards and moves follow the examples in Pine Box\'s Learn to Play book.<br><br>'
+    text: 'This guided game teaches <b>7th Sea: City of Five Sails</b> by playing a whole Day with you, up to the next Day\'s Planning. '
+      + 'You lead <b>Kaspar Dietrich</b> (Eisen); the bot plays <b>Odette Dubois d\'Arrent</b> (Montaigne), and she won\'t sit still.<br><br>'
       + 'There are three ways to win. At <b>Plunder</b>, have <b>7 Renown</b> ★ (Economic Victory) or control <b>all three City locations</b> (Dominance Victory). '
       + 'Or be the only player with a <b>Leader</b> left in play (Assassination Victory). '
       + 'If nobody has won after <b>Day 5</b>, the most Renown wins.',
@@ -387,8 +493,8 @@ const STEPS: Step[] = [
     next: 'Next',
     text: 'Your side is at the bottom: your <b>Home</b>, with your Approach Deck on its left, and your Faction Deck, discard pile and <b>The Locker</b> '
       + '(cards out of the game) on its right. Odette sits across from you.<br><br>'
-      + 'Between you lies <b>the City</b>: The Docks, The Forums and The Grand Bazaar. Your Home is next to all three. '
-      + 'Hover over any card to read it.',
+      + 'Between you lies <b>the City</b>: The Docks, The Forums and The Grand Bazaar. Your Home is next to all three; '
+      + 'The Docks and The Grand Bazaar are only next to The Forums. Hover over any card to read it.',
     glow: () => ['ui:home-me', 'docks', 'forums', 'bazaar'],
   },
   {
@@ -398,7 +504,7 @@ const STEPS: Step[] = [
       + '<b>Finesse 2</b> (how often he may gamble in a duel) and <b>Influence 2</b> (for claiming and parleying).<br><br>'
       + 'His <b>Panache 6</b> is how many cards you draw each Day, and his <b>Crew Cap 6</b> the most characters you may have in play. '
       + 'His text: when Kaspar <b>parleys</b>, he gains +2 Influence. You\'ll use that soon.',
-    glow: (g, t) => [t.kaspar(g)?.uuid, 'ui:plaque-me'],
+    glow: (g, t) => [kaspar(g, t)?.uuid, 'ui:plaque-me'],
   },
   {
     title: 'Dawn: the City wakes up',
@@ -407,7 +513,7 @@ const STEPS: Step[] = [
       + '<b>Knives Out</b> (an event) at The Docks, <b>Angeline Demone</b> (a Mercenary for hire) at The Forums, '
       + 'and <b>Guild Triskelion</b> (an attachment anyone there may equip) at The Grand Bazaar.<br><br>'
       + 'Locations also collect <b>Renown</b> ★. Whoever controls a location at Plunder takes the Renown on it.',
-    glow: (g, t) => [t.city(g, 'Knives Out')?.uuid, t.angeline(g)?.uuid, t.city(g, 'Guild Triskelion')?.uuid],
+    glow: (g, t) => [t.city(g, 'Knives Out')?.uuid, angeline(g, t)?.uuid, t.city(g, 'Guild Triskelion')?.uuid],
   },
   {
     title: 'Planning: choose your approach',
@@ -415,76 +521,65 @@ const STEPS: Step[] = [
       + 'Each Day both players secretly pick <b>one scheme and one character</b> from it; once used, they\'re gone for the rest of the game. '
       + 'A scheme adds Renown to the City and sets your <b>Initiative</b>: the higher one acts first.<br><br>'
       + 'Click <b>Suffer Not the Wicked</b> (Initiative 41) and <b>Terrell Brandt</b>, a duelist, then press <b>Confirm choice</b>.',
-    glow: (g, t) => [t.me(g, 'Suffer Not the Wicked')?.uuid, t.terrell(g)?.uuid, 'ui:panel'],
-    allowRespond: (p, _choice, uuids, g, t) => {
-      if (!p.title.startsWith('Planning')) return null;
-      const want = [t.me(g, 'Suffer Not the Wicked')?.uuid, t.terrell(g)?.uuid];
-      return uuids.length === 2 && want.every((u) => u && uuids.includes(u)) ? null : 'For this lesson, pick Suffer Not the Wicked and Terrell Brandt.';
-    },
+    glow: (g, t) => [t.me(g, 'Suffer Not the Wicked')?.uuid, terrell(g, t)?.uuid, 'ui:panel'],
+    allowRespond: planCheck('Suffer Not the Wicked', 'Terrell Brandt'),
+    demo: plan('Suffer Not the Wicked', 'Terrell Brandt'),
     done: (g) => g.phase === 'highDrama' && g.awaitingTurn,
   },
   {
     title: 'Revealed!',
     next: 'Next',
-    text: (g, t) => `Both approaches are revealed. Your scheme's Initiative (41) beats Odette's <b>Épée Sanglante</b> (26), `
-      + 'so you take the <b>First Player</b> token ⚓ and act first today.<br><br>'
-      + 'Terrell has joined your Crew at Home (that\'s called <i>mustering</i>). Then the schemes resolved: yours added a Renown to The Forums and to The Grand Bazaar, '
-      + 'Odette\'s added one to The Docks. '
-      + `Last, everyone drew cards: your Leader's Panache plus your scheme's modifier (+0), so <b>${n(g.player(t.learner)!.zones.hand.length, 'card')}</b> in your hand.`,
-    glow: () => ['ui:plaque-me', 'docks', 'forums', 'bazaar', 'ui:hand'],
+    text: (g, t) => 'Both approaches are revealed. Your Initiative (41) beats Odette\'s <b>Épée Sanglante</b> (26), '
+      + 'so you take the <b>First Player</b> token ⚓ and act first today. Terrell joined your Crew at Home (that\'s <i>mustering</i>), and so did Odette\'s <b>Jean Urbain</b>.<br><br>'
+      + 'Then the schemes resolved. Yours added a Renown to The Forums and to The Grand Bazaar. '
+      + `Odette put hers on <b>The Forums</b> too: it now holds ${forums(g).renown} ★, and that's where today's fight will be. `
+      + `Last, everyone drew cards: you have <b>${n(g.player(t.learner)!.zones.hand.length, 'card')}</b> (Panache 6, +0 from your scheme).`,
+    glow: () => ['ui:plaque-me', 'forums', 'ui:hand'],
   },
   {
     title: 'High Drama',
     next: 'Next',
     text: 'Now the heart of the Day. Starting with the First Player, you take turns doing <b>one action</b> each: '
-      + '<b>Move</b>, <b>Claim</b>, <b>Challenge</b>, <b>Recruit</b>, <b>Equip</b>, use a card\'s <b>Action</b>, or <b>Pass</b>. '
+      + '<b>Move</b>, <b>Claim</b>, <b>Challenge</b>, <b>Recruit</b>, <b>Equip</b>, play a card\'s <b>Action</b>, or <b>Pass</b>. '
       + 'High Drama ends when both players pass in a row.<br><br>'
-      + 'Click a card to see what it can do. In this guided Day, the menus only offer what the guide asks for.',
+      + 'Click a card to see what it can do. While the guide is on, the menus only offer what it asks for.',
   },
   {
     title: 'Move Terrell',
     text: 'Click <b>Terrell Brandt</b> at your Home and choose <b>Move to The Forums</b> (or drag him there).<br><br>'
       + 'Leaving Home is free: he stays <b>en garde</b> (upright). Moving from one City location to another, or back Home, <b>engages</b> a character (turns it sideways), '
       + 'and an engaged character can\'t Move, Claim or Challenge.',
-    glow: (g, t) => [t.terrell(g)?.uuid, 'forums'],
-    allowAct: (a, g, t) => isMove(a, t.terrell(g), 'forums'),
-    done: (g, t) => at(g, t.terrell(g), 'forums'),
+    glow: (g, t) => [terrell(g, t)?.uuid, 'forums'],
+    allowAct: (a, g, t) => isAct(a, 'move', terrell(g, t), (x) => x.kind === 'move' && x.to === 'forums'),
+    demo: act((a, g, t) => isAct(a, 'move', terrell(g, t), (x) => x.kind === 'move' && x.to === 'forums')),
+    done: (g, t) => at(g, terrell(g, t), 'forums'),
   },
+  watching("Odette's turn", 'Odette takes her action…', (g, t) => at(g, jean(g, t), 'forums')),
   {
-    title: "Odette's turn",
-    watch: true,
-    text: 'Now Odette takes an action…',
-    done: (g, t) => at(g, t.jean(g), 'forums'),
+    title: 'She answers',
+    text: (g, t) => 'Odette sent <b>Jean Urbain</b> to The Forums. Characters at the same location as an enemy are <b>opposing</b>: '
+      + 'they can challenge each other, and when someone claims the location, both sides\' Influence counts. '
+      + `(Jean has ${stat(jean(g, t)!, 'influence')} Influence there: her scheme gives Musketeers +1 at a location with 2 or more Renown.)<br><br>`
+      + '<b>Angeline Demone</b>, a Mercenary, waits at The Forums for someone to hire her. To recruit her you need a character of yours there: '
+      + 'move <b>Kaspar</b> to The Forums.',
+    glow: (g, t) => [kaspar(g, t)?.uuid, 'forums'],
+    allowAct: (a, g, t) => isAct(a, 'move', kaspar(g, t), (x) => x.kind === 'move' && x.to === 'forums'),
+    demo: act((a, g, t) => isAct(a, 'move', kaspar(g, t), (x) => x.kind === 'move' && x.to === 'forums')),
+    done: (g, t) => at(g, kaspar(g, t), 'forums'),
   },
-  {
-    title: 'Opposing characters',
-    next: 'Next',
-    text: 'Odette sent <b>Jean Urbain</b> to The Forums too. Characters at a location with an enemy are <b>opposing</b> each other: '
-      + 'they can challenge each other, and when someone claims the location, both sides\' Influence counts.',
-    glow: (g, t) => [t.jean(g)?.uuid, t.terrell(g)?.uuid],
-  },
-  {
-    title: 'Send Kaspar to The Forums',
-    text: '<b>Angeline Demone</b> is a Mercenary waiting at The Forums. To recruit her you need one of your characters at her location. '
-      + 'Click <b>Kaspar</b> and choose <b>Move to The Forums</b>.',
-    glow: (g, t) => [t.kaspar(g)?.uuid, 'forums'],
-    allowAct: (a, g, t) => isMove(a, t.kaspar(g), 'forums'),
-    done: (g, t) => at(g, t.kaspar(g), 'forums'),
-  },
-  {
-    title: "Odette's turn",
-    watch: true,
-    text: 'Odette takes an action…',
-    done: (g, t) => at(g, t.odette(g), 'docks'),
-  },
+  watching("Odette's turn", 'Odette takes her action…', (g, t) => at(g, odette(g, t), 'forums')),
   {
     title: 'Recruit a Mercenary',
-    text: 'Odette went to The Docks herself. Your turn: click <b>Angeline Demone</b> and choose <b>Recruit</b>.<br><br>'
-      + 'She costs <b>5</b>. You pay costs by discarding cards from your hand: each is worth 1 (a card with <b>Wealth</b> is worth 2). '
-      + 'That would be most of your hand… but she is <b>Negotiable</b>.',
-    glow: (g, t) => [t.angeline(g)?.uuid],
-    allowAct: (a, g, t) => a.kind === 'recruit' && a.target === t.angeline(g)?.uuid,
-    done: (g, t) => prompted(t, g, 'Pay ') || t.angeline(g)?.controller === t.learner,
+    text: (g, t) => {
+      const { mine, theirs } = forumsTotals(g, t);
+      return `Odette came in person. At The Forums it's now <b>${mine} Influence against ${theirs}</b>: if she claims, she wins. You need more people there.<br><br>`
+        + 'Click <b>Angeline Demone</b> and choose <b>Recruit</b>. She costs <b>5</b>: you pay costs by discarding cards from your hand, '
+        + 'each worth 1 (a card with <b>Wealth</b> is worth 2). That would be most of your hand… but she is <b>Negotiable</b>.';
+    },
+    glow: (g, t) => [angeline(g, t)?.uuid],
+    allowAct: (a, g, t) => a.kind === 'recruit' && a.target === angeline(g, t)?.uuid,
+    demo: act((a, g, t) => a.kind === 'recruit' && a.target === angeline(g, t)?.uuid),
+    done: (g, t) => prompted(t, g, 'Pay ') || angeline(g, t)?.controller === t.learner,
   },
   {
     title: 'Parley',
@@ -492,100 +587,89 @@ const STEPS: Step[] = [
       + 'Kaspar\'s Influence is 2, and his own text adds +2 when he parleys.<br><br>'
       + 'Press <b>Parley: engage Kaspar Dietrich (−4)</b>.',
     glow: () => ['ui:panel'],
-    allowRespond: (p, choice, _u, g, t) => !p.title.startsWith('Pay ') || choice === `parley:${t.kaspar(g)?.uuid}` ? null
+    allowRespond: (p, choice, _u, g, t) => !p.title.startsWith('Pay ') || choice === `parley:${kaspar(g, t)?.uuid}` ? null
       : 'For this lesson, parley with Kaspar.',
-    done: (g, t) => !!t.kaspar(g)?.engaged,
+    demo: answer('Pay ', (p, g, t) => `parley:${kaspar(g, t)!.uuid}`),
+    done: (g, t) => !!kaspar(g, t)?.engaged,
   },
   {
     title: 'Pay the rest',
-    text: 'Kaspar is engaged and the cost is down to <b>1</b>. Select <b>one card</b> in your hand (they glow) and press <b>Pay</b>.<br><br>'
-      + 'Keep <b>Breastplate</b>, though: you\'ll want it in a moment.',
-    glow: () => ['ui:hand', 'ui:panel'],
+    text: 'Kaspar is engaged and the cost is down to <b>1</b>. Select <b>Stratege</b> in your hand and press <b>Pay</b>. '
+      + '(Any card would do; the others have jobs today.)',
+    glow: (g, t) => [inHand(g, t, 'Stratege')?.uuid, 'ui:panel'],
     allowRespond: (p, choice, uuids, g, t) => {
       if (!p.title.startsWith('Pay ')) return null;
-      if (choice !== 'pay') return 'For this lesson, pay with one card from your hand.';
-      if (uuids.includes(t.me(g, 'Breastplate')?.uuid ?? '-')) return 'Keep Breastplate: pay with another card.';
-      return null;
+      return choice === 'pay' && uuids.length === 1 && uuids[0] === inHand(g, t, 'Stratege')?.uuid ? null : 'For this lesson, pay with Stratege.';
     },
-    done: (g, t) => t.angeline(g)?.controller === t.learner,
+    demo: answer('Pay ', () => 'pay', (_p, g, t) => [inHand(g, t, 'Stratege')!.uuid]),
+    done: (g, t) => angeline(g, t)?.controller === t.learner,
   },
   {
     title: 'Angeline joins your Crew',
     next: 'Next',
-    text: 'Recruited Mercenaries arrive <b>en garde</b> where they stand. Your Crew is now Kaspar, Terrell and Angeline: '
-      + '3 of your Crew Cap of 6 (the ⚔ counter on your plaque). At Dusk she goes Home with the others and stays in your Crew.',
-    glow: (g, t) => [t.angeline(g)?.uuid, 'ui:plaque-me'],
-  },
-  {
-    title: "Odette's turn",
-    watch: true,
-    text: 'Odette takes an action…',
-    done: (g, t) => g.location('docks')!.controller === t.bot,
-  },
-  {
-    title: 'Claiming',
-    next: 'Next',
-    text: 'Odette <b>claimed</b> The Docks. Claiming engages the character and starts a <b>pressure</b>: each player adds up the Influence '
-      + 'of their characters at that location, engaged or not. Odette had 3 against your 0. The higher total takes control; a tie fails.<br><br>'
-      + 'The flag ⚑ shows who controls a location. At Plunder, Odette will take the Renown on The Docks.',
-    glow: () => ['docks'],
-  },
-  {
-    title: 'Claim The Forums',
     text: (g, t) => {
-      const ours = g.location('forums')!.cards.filter((c) => c.controller === t.learner && c.def.type !== 'event');
-      const sum = ours.reduce((s, c) => s + stat(c, 'influence'), 0);
-      const theirs = g.location('forums')!.cards.filter((c) => c.controller === t.bot).reduce((s, c) => s + stat(c, 'influence'), 0);
-      return 'Your turn. The Forums has a Renown ★ on it. Click <b>Angeline Demone</b> and choose <b>Claim The Forums</b>.<br><br>'
-        + `All your characters there count: ${ours.map((c) => `${c.def.name.split(' ')[0]} ${stat(c, 'influence')}`).join(' + ')} = <b>${sum}</b>, against Jean's ${theirs}.`;
+      const { mine, theirs } = forumsTotals(g, t);
+      return 'A recruited Mercenary arrives <b>en garde</b> where she stands. Your Crew is now Kaspar, Terrell and Angeline: '
+        + '3 of your Crew Cap of 6 (the ⚔ counter on your plaque). At Dusk she goes Home with the others and stays in your Crew.<br><br>'
+        + `At The Forums it's <b>${mine} against ${theirs}</b>: a tie, and a tie fails. Odette has to do something about that.`;
     },
-    glow: (g, t) => [t.angeline(g)?.uuid, 'forums'],
-    allowAct: (a, g, t) => a.kind === 'claim' && a.performer === t.angeline(g)?.uuid,
-    done: (g, t) => g.location('forums')!.controller === t.learner,
+    glow: (g, t) => [angeline(g, t)?.uuid, 'ui:plaque-me'],
+  },
+  watching("Odette's turn", 'Odette takes her action…', (g, t) => prompted(t, g, 'Jean Urbain challenges')),
+  {
+    title: 'You are challenged!',
+    text: '<b>Jean Urbain challenges Terrell</b> (a Combat challenge: Jean has Combat 3). You have three answers:<br>'
+      + '• <b>Accept</b>: Terrell duels, starting with 3 threat ◆ (Jean\'s Combat).<br>'
+      + '• <b>Refuse</b>: no duel, but Terrell takes 3 wounds at once.<br>'
+      + '• <b>Intervene</b>: another en garde character of yours here engages and duels in his place (Angeline could).<br><br>'
+      + 'Terrell is a fine duelist: press <b>Accept</b>.',
+    glow: (g, t) => [terrell(g, t)?.uuid, jean(g, t)?.uuid, 'ui:panel'],
+    allowRespond: (p, choice) => !p.title.includes('challenges') || choice === 'accept' ? null : 'For this lesson, accept.',
+    demo: answer('challenges', () => 'accept'),
+    done: (g, t) => prompted(t, g, 'Reaction?') || (!!g.duel && g.duel.round >= 1),
   },
   {
-    title: "Odette's turn",
-    watch: true,
-    text: 'Odette takes an action…',
-    done: (g, t) => g.priority === t.learner && g.awaitingTurn && !g.prompts.length,
-  },
-  {
-    title: 'Challenge!',
-    text: 'Odette <b>passed</b>. That doesn\'t end the phase for her: if you act, she may act again.<br><br>'
-      + 'Time for a duel. Click <b>Terrell Brandt</b> and choose <b>Challenge Jean Urbain</b>. Challenging engages Terrell. '
-      + 'Jean may <b>accept</b> and duel, <b>refuse</b> and take wounds equal to Terrell\'s Combat (3), '
-      + 'or another of Odette\'s characters there could <b>intervene</b> and duel in his place.',
-    glow: (g, t) => [t.terrell(g)?.uuid, t.jean(g)?.uuid],
-    allowAct: (a, g, t) => a.kind === 'challenge' && a.performer === t.terrell(g)?.uuid && a.target === t.jean(g)?.uuid,
-    done: (g) => !!g.duel && g.duel.round >= 1,
+    title: 'A Reaction against you, and yours',
+    text: (g, t) => prompted(t, g, 'Greed') ? 'Who performs Greed? It must be one of your characters where the Renown is moving: '
+      + 'tap <b>Kaspar Dietrich</b> at The Forums (the duel is folded away so you can see him), then press <b>Perform</b>.'
+      : 'The moment Terrell accepted, Odette used her Leader\'s <b>Reaction</b>: <i>when a challenge is accepted at this location, move an adjacent Renown here</i>. '
+      + 'She wants The Grand Bazaar\'s ★ on The Forums, where she means to win.<br><br>'
+      + 'Things that happen open <b>windows</b>, and in a window players may use <b>Reactions</b> that fit. You hold one: '
+      + '<b>Greed</b>, <i>when a Renown would be moved to or from your performer\'s location, cancel the movement</i>. '
+      + 'Kaspar is at The Forums, so press <b>Greed</b> (it costs nothing). Kaspar is engaged, but a Reaction doesn\'t mind.',
+    glow: (g, t) => (prompted(t, g, 'Greed') ? [kaspar(g, t)?.uuid, 'ui:panel'] : [inHand(g, t, 'Greed')?.uuid, 'ui:panel']),
+    allowRespond: (p, choice) => (p.title.startsWith('Reaction?') && p.buttons.some((b) => b.label.includes('Greed')) && choice === 'pass'
+      ? 'For this lesson, use Greed.' : null),
+    demo: (g, t) => {
+      const p = t.ask(g);
+      if (!p) return null;
+      if (p.title.startsWith('Reaction?')) return { type: 'respond', promptId: p.id, choice: button(p, 'Greed') ?? 'pass', uuids: [] };
+      if (p.select?.uuids.includes(kaspar(g, t)!.uuid)) return pick(p, [kaspar(g, t)!.uuid]);
+      return null;
+    },
+    done: (g) => !!g.duel && g.duel.round >= 1 && g.log.some((l) => l.text.includes('Greed')),
   },
   {
     title: 'The duel',
     next: 'Next',
-    text: 'Jean <b>accepts</b> and starts with <b>3 threat</b> ◆ (Terrell\'s Combat). The duelists take turns, Jean first. '
+    text: (g) => `Greed cancelled the move: The Grand Bazaar keeps its ★, and The Forums stays at ${forums(g).renown}.<br><br>`
+      + 'Now the duel. Terrell starts with <b>3 threat</b> ◆, and as the one who accepted he plays first. '
       + 'In their round, a duelist plays a <b>combat card</b> from hand, and its three values resolve in order:<br>'
       + '↩ <b>Riposte</b>: move that much of your threat onto your adversary<br>'
       + '⛨ <b>Parry</b>: remove that much of your threat<br>'
       + '➹ <b>Thrust</b>: add that much threat to your adversary<br>'
-      + 'Threat still on you then becomes <b>wounds</b>, but never more than your adversary\'s Combat (3 for both). '
-      + 'That cap is called <i>Restricted Hostilities</i>. The duel ends when nobody has threat left.',
+      + 'Threat still on you then becomes <b>wounds</b>, but never more than your adversary\'s Combat (3 for both): that cap is called <i>Restricted Hostilities</i>. '
+      + 'The duel ends when nobody has threat left.',
     glow: () => ['ui:arena'],
   },
   {
-    title: "Jean's round",
-    watch: true,
-    text: 'Jean plays round 1…',
-    done: (g, t) => !!g.duel && g.duel.round >= 2 && prompted(t, g, 'Duel round'),
-  },
-  {
     title: 'Your round',
-    text: (g, t) => `Round 1: ${roundText(g, 0)} His <b>Technique</b> added +1 Thrust. `
-      + `Terrell now has <b>${threat(g, t.terrell(g))} threat</b>.<br><br>`
-      + 'Your round. Select <b>Breastplate</b> in your hand (⛨ Parry 3) and press <b>Play selected card</b>.',
-    glow: (g, t) => [t.me(g, 'Breastplate')?.uuid, 'ui:panel'],
-    allowRespond: (p, choice, uuids, g, t) => !p.title.startsWith('Duel round') || (choice === 'play' && uuids[0] === t.me(g, 'Breastplate')?.uuid) ? null
-      : 'For this lesson, play Breastplate.',
-    done: (g, t) => g.duel?.played?.uuid === t.me(g, 'Breastplate')?.uuid,
+    text: 'Select <b>Yield</b> in your hand (⛨ Parry 2, ➹ Thrust 4) and press <b>Play selected card</b>.',
+    glow: (g, t) => [inHand(g, t, 'Yield')?.uuid, 'ui:panel'],
+    allowRespond: (p, choice, uuids, g, t) => !p.title.startsWith('Duel round') || (choice === 'play' && uuids[0] === inHand(g, t, 'Yield')?.uuid) ? null
+      : 'For this lesson, play Yield.',
+    demo: answer('Duel round', () => 'play', (_p, g, t) => [inHand(g, t, 'Yield')!.uuid]),
+    done: (g, t) => !!g.duel?.played && g.duel.played.uuid === t.me(g, 'Yield')?.uuid,
   },
   {
     title: 'Use a Technique',
@@ -595,64 +679,145 @@ const STEPS: Step[] = [
     glow: () => ['ui:panel'],
     allowRespond: (p, choice, _u, g) => {
       if (!p.buttons.some((b) => b.id === 'resolve')) return null;
-      const used = (g.duel?.played?.thrust ?? 0) > 1;
+      const used = num(g.duel?.played?.thrust) > 4;
       if (choice === 'resolve') return used ? null : "Use Terrell's Technique first.";
       if (choice.startsWith('ab:')) return p.buttons.find((b) => b.id === choice)?.label.includes('Terrell') ? null : "For this lesson, use Terrell's Technique.";
-      return 'No need to adjust anything by hand: Breastplate is resolved for you.';
+      return 'No need to adjust anything by hand: Yield is resolved for you.';
     },
-    done: (g, t) => !!g.duel?.history.some((h) => h.by === t.terrell(g)?.uuid),
+    demo: (g, t) => {
+      const p = t.ask(g);
+      if (!p || !p.buttons.some((b) => b.id === 'resolve')) return null;
+      const tech = button(p, 'Technique: Terrell');
+      return { type: 'respond', promptId: p.id, choice: tech && num(g.duel?.played?.thrust) <= 4 ? tech : 'resolve', uuids: [] };
+    },
+    done: (g, t) => !!g.duel?.history.some((h) => h.by === terrell(g, t)?.uuid),
   },
-  {
-    title: "Jean's round",
-    watch: true,
-    text: 'Jean plays round 3…',
-    done: (g, t) => !g.duel || (g.duel.round >= 4 && prompted(t, g, 'Duel round')),
-  },
+  watching("Jean's round", 'Jean plays his round…', (g, t) => !g.duel || (g.duel.round >= 3 && prompted(t, g, 'Duel round'))),
   {
     title: 'Gamble',
-    text: (g, t) => `Round 2: ${roundText(g, 1)}<br>Round 3: ${roundText(g, 2)}<br><br>`
-      + `Terrell has <b>${threat(g, t.terrell(g))} threat</b>, Jean ${threat(g, t.jean(g))}. `
-      + 'Instead of a card from your hand, you may <b>gamble</b>: reveal the top 2 cards of your Faction Deck, play one, and the other sinks to the bottom. '
+    text: (g, t) => `Round 1: ${roundText(g, 0)}<br>Round 2: ${roundText(g, 1)}<br><br>`
+      + `Terrell has <b>${threatOf(g, terrell(g, t))} threat</b>, Jean ${threatOf(g, jean(g, t))}. Nothing left in your hand is a good answer, so <b>gamble</b>: `
+      + 'reveal the top 2 cards of your Faction Deck, play one, and the other sinks to the bottom. '
       + 'A duelist may gamble as many times per duel as their Finesse (Terrell: 1). Press <b>Gamble</b>.',
     glow: () => ['ui:panel'],
     allowRespond: (p, choice) => !p.title.startsWith('Duel round') || choice === 'gamble' ? null : 'For this lesson, gamble.',
-    done: (g, t) => prompted(t, g, 'Gamble') || (g.duel?.history.length ?? 0) >= 4 || !g.duel,
+    demo: answer('Duel round', () => 'gamble'),
+    done: (g, t) => prompted(t, g, 'Gamble') || (g.duel?.history.length ?? 3) >= 3,
   },
   {
     title: 'Pick your card',
-    text: 'You revealed <b>Fight Through the Pain</b> (➹ Thrust 5) and <b>Iron Reply</b> (↩ Riposte 2, ➹ Thrust 1). '
-      + 'Riposte sends Terrell\'s threat back to Jean; Thrust 5 hits harder, but Terrell keeps his threat and takes it as wounds.<br><br>'
-      + 'Either works here. Click one and press <b>Play this one</b>, then <b>Resolve</b>. (A Maneuver button may appear: it\'s optional.)',
+    text: 'You revealed <b>Iron Reply</b> (↩ Riposte 2, ➹ Thrust 1) and <b>Fight Through the Pain</b> (➹ Thrust 5). '
+      + 'Riposte sends Terrell\'s threat back to Jean, so Terrell takes no wounds. Thrust 5 hits harder, but Terrell keeps his threat and takes it as wounds.<br><br>'
+      + 'Pick <b>Iron Reply</b> and press <b>Play this one</b>, then <b>Resolve</b> (skip its Maneuver).',
     glow: () => ['ui:panel'],
-    done: (g) => (g.duel?.history.length ?? 4) >= 4,
+    allowRespond: (p, choice, uuids, g, t) => (p.title.startsWith('Gamble') && !uuids.includes(t.me(g, 'Iron Reply')?.uuid ?? '-') ? 'For this lesson, play Iron Reply.' : null),
+    demo: (g, t) => {
+      const p = t.ask(g);
+      if (!p) return null;
+      if (p.title.startsWith('Gamble')) return pick(p, [t.me(g, 'Iron Reply')!.uuid]);
+      if (p.buttons.some((b) => b.id === 'resolve')) return { type: 'respond', promptId: p.id, choice: 'resolve', uuids: [] };
+      return null;
+    },
+    done: (g) => (g.duel?.history.length ?? 3) >= 3,
   },
-  {
-    title: "Jean's round",
-    watch: true,
-    text: 'Jean plays round 5…',
-    done: (g) => !g.duel,
-  },
+  watching("Jean's round", 'Jean plays his round…', (g) => !g.duel),
   {
     title: 'The duel is over',
     next: 'Next',
     text: (g, t) => {
-      const jean = t.jean(g);
-      const gone = !!jean && g.player(t.bot)!.zones.locker.includes(jean);
+      const j = jean(g, t);
+      const gone = !!j && g.player(t.bot)!.zones.locker.includes(j);
       return (gone
-        ? 'Jean had too much threat and no card to stop it: his wounds reached his Resolve (4) and he was <b>destroyed</b>. '
+        ? 'Jean had threat and no card left to stop it: his wounds reached his Resolve (4) and he was <b>destroyed</b>. '
           + 'Destroyed characters go to <b>The Locker</b>, out of the game. (Destroy the other <b>Leader</b> and you win at once!)<br><br>'
-        : 'The duel is over: nobody has any threat left.<br><br>')
-        + 'The cards played in a duel go to the discard pile, except that Terrell\'s own text returns <b>attachments</b> from his duel to your hand: '
-        + 'Breastplate is back. Gambled cards are discarded too.';
+        : 'The duel is over: nobody has threat left.<br><br>')
+        + `Terrell has ${n(terrell(g, t)?.wounds ?? 0, 'wound')}. The cards played in a duel go to the discard pile. And the duel was Odette's action: it's your turn.`;
     },
-    glow: (g, t) => [t.terrell(g)?.uuid, 'ui:hand'],
+    glow: (g, t) => [terrell(g, t)?.uuid],
   },
   {
+    title: 'Claim The Forums',
+    text: (g, t) => {
+      const { mine, theirs } = forumsTotals(g, t);
+      return `With Jean gone, it's <b>${mine} Influence against ${theirs}</b> at The Forums. Click <b>Angeline Demone</b> and choose <b>Claim The Forums</b>.<br><br>`
+        + 'Claiming engages the character and starts a <b>pressure</b>: each player adds up the Influence of their characters there, engaged or not. '
+        + 'The higher total takes control; a tie fails.';
+    },
+    glow: (g, t) => [angeline(g, t)?.uuid, 'forums'],
+    allowAct: (a, g, t) => isAct(a, 'claim', angeline(g, t)),
+    demo: act((a, g, t) => isAct(a, 'claim', angeline(g, t))),
+    done: (g, t) => forums(g).controller === t.learner,
+  },
+  watching("Odette's turn", 'Odette takes her action…', (g, t) => prompted(t, g, 'A Costly Accord') || t.ask(g)?.buttons.some((b) => b.id === 'engage') === true),
+  {
+    title: 'A Risk against you',
+    text: 'The flag ⚑ on The Forums is yours, for now. Odette played a <b>Risk</b>, one of the event cards of the Faction Deck: <b>A Costly Accord</b>. '
+      + '<i>Target an opposing en garde non-Leader: they may engage. If they don\'t, Odette claims this location.</i><br><br>'
+      + 'She picked Terrell. Engaging him costs you little now (the duel is done), and refusing would hand her The Forums. '
+      + 'Choose to <b>engage</b> Terrell.',
+    glow: (g, t) => [terrell(g, t)?.uuid, 'ui:panel'],
+    allowRespond: (p, choice) => {
+      const eng = p.buttons.find((b) => /engage/i.test(b.label) || b.id === 'engage' || b.id === 'yes');
+      return eng && choice !== eng.id ? 'For this lesson, engage Terrell.' : null;
+    },
+    demo: (g, t) => {
+      const p = t.ask(g);
+      if (!p) return null;
+      const eng = p.buttons.find((b) => /engage/i.test(b.label) || b.id === 'engage' || b.id === 'yes');
+      return eng ? { type: 'respond', promptId: p.id, choice: eng.id, uuids: [] } : null;
+    },
+    done: (g, t) => !!terrell(g, t)?.engaged && myTurn(g, t),
+  },
+  {
+    title: 'Equip an attachment',
+    text: 'You kept The Forums. Your turn: protect your Leader. Click <b>Breastplate</b> in your hand and choose <b>Equip to Kaspar Dietrich</b>, '
+      + 'then pay its cost (1) with <b>Seek Each Devil</b>.<br><br>'
+      + 'An <b>attachment</b> stays on a character and adds its text: the next time Kaspar would be wounded, Breastplate takes one wound off and is destroyed. '
+      + 'A character can carry one Weapon, one Armor and one Attire (plus one Offhand). Attachments dealt to the City can be equipped too, by anyone with a character there.',
+    glow: (g, t) => [inHand(g, t, 'Breastplate')?.uuid, kaspar(g, t)?.uuid],
+    allowAct: (a, g, t) => isAct(a, 'equip', kaspar(g, t), (x) => x.kind === 'equip' && x.target === t.me(g, 'Breastplate')?.uuid),
+    allowRespond: (p, choice, uuids, g, t) => (p.title.startsWith('Pay ') && choice === 'pay' && uuids[0] !== inHand(g, t, 'Seek Each Devil')?.uuid
+      ? 'For this lesson, pay with Seek Each Devil.' : null),
+    demo: (g, t) => {
+      const p = t.ask(g);
+      if (p?.title.startsWith('Pay ')) return { type: 'respond', promptId: p.id, choice: 'pay', uuids: [inHand(g, t, 'Seek Each Devil')!.uuid] };
+      if (p) return null;
+      return act((a, gg, tt) => isAct(a, 'equip', kaspar(gg, tt), (x) => x.kind === 'equip' && x.target === tt.me(gg, 'Breastplate')?.uuid))(g, t);
+    },
+    done: (g, t) => g.find(t.me(g, 'Breastplate')!.uuid)?.host === kaspar(g, t),
+  },
+  watching("Odette's turn", 'Odette takes her action…', (g, t) => myTurn(g, t)),
+  {
+    title: 'Send her home',
+    text: (g, t) => {
+      const { mine, theirs } = forumsTotals(g, t);
+      return `Odette equipped <b>Éventail</b>, a fan for Diplomats: +1 Influence while she is en garde. At The Forums it's ${mine} against ${theirs} now: `
+        + 'a claim by her would fail, but she is still in your way, and Plunder is coming.<br><br>'
+        + 'Play your own Risk. Click <b>Commanding</b> in your hand and use its <b>Leader Action</b> with Kaspar: <i>target an opposing character, move them Home</i>. '
+        + 'Tap <b>Odette</b> and press <b>Target</b>. (It costs 0. Kaspar is engaged, but this Action doesn\'t ask for an en garde performer.)';
+    },
+    glow: (g, t) => [inHand(g, t, 'Commanding')?.uuid, odette(g, t)?.uuid],
+    allowAct: (a, g, t) => a.kind === 'useAbility' && a.target === t.me(g, 'Commanding')?.uuid,
+    allowRespond: (p, _c, uuids, g, t) => (p.select && p.select.uuids.includes(odette(g, t)?.uuid ?? '-') && !uuids.includes(odette(g, t)!.uuid)
+      ? 'For this lesson, target Odette.' : null),
+    demo: (g, t) => {
+      const p = t.ask(g);
+      if (!p) return act((a, gg, tt) => a.kind === 'useAbility' && a.target === tt.me(gg, 'Commanding')?.uuid)(g, t);
+      if (p.select?.uuids.includes(odette(g, t)!.uuid)) return pick(p, [odette(g, t)!.uuid]);
+      if (p.select?.uuids.includes(kaspar(g, t)!.uuid)) return pick(p, [kaspar(g, t)!.uuid]);
+      return null;
+    },
+    done: (g, t) => g.whereIs(odette(g, t)!) === 'home' && !t.ask(g),
+  },
+  watching("Odette's turn", 'Odette takes her action…', (g, t) => myTurn(g, t)),
+  {
     title: 'End High Drama',
-    text: (g, t) => (g.priority === t.learner ? 'Odette passed again. ' : '')
-      + 'You have nothing more you need to do today: press <b>Pass</b>. When both players pass in a row, High Drama ends.',
+    text: 'Odette <b>passed</b>: back Home, far from The Forums, she has nothing useful left to do. Passing doesn\'t end the phase on its own: '
+      + 'if you act, she may act again. When both players pass in a row, High Drama ends.<br><br>'
+      + 'You\'ve done what you came for: press <b>Pass</b>.',
     glow: () => ['ui:panel'],
     allowAct: (a) => a.kind === 'pass',
+    demo: (g, t) => (myTurn(g, t) ? { type: 'act', action: { kind: 'pass' } } : null),
     done: (g) => g.phase !== 'highDrama',
   },
   {
@@ -660,8 +825,8 @@ const STEPS: Step[] = [
     next: 'Next',
     text: (g, t) => {
       const me = g.player(t.learner)!, bot = g.player(t.bot)!;
-      return 'High Drama ended and the game went through <b>Plunder</b>: first the Dominance check (nobody controls all three locations), '
-        + 'then each player <b>collected the Renown</b> on the locations they control: you took The Forums\' ★, Odette The Docks\'. '
+      return 'The game then went through <b>Plunder</b>: first the Dominance check (nobody controls all three locations), '
+        + 'then each player <b>collected the Renown</b> on the locations they control: The Forums\' ★ are yours. '
         + 'Then the Economic check: nobody has 7 yet.<br><br>'
         + `Renown: <b>you ${me.renown}</b>, Odette ${bot.renown}.`;
     },
@@ -671,37 +836,102 @@ const STEPS: Step[] = [
     title: 'Dusk',
     next: 'Next',
     text: 'Then <b>Dusk</b>: every location became uncontrolled, all characters went Home en garde (Angeline too: she\'s yours now), '
-      + 'leftover City cards were discarded and the day\'s schemes went to The Locker. '
-      + 'Renown nobody collected stays put: The Grand Bazaar still has its ★, waiting for someone to claim it. '
-      + 'Last, each player discards down to their Leader\'s Panache.<br><br>'
-      + 'Then a new Day began: Dawn dealt new City cards, and it\'s Planning again.',
+      + 'leftover City cards were discarded and the Day\'s schemes went to The Locker. '
+      + 'Renown nobody collected stays put: The Grand Bazaar still has its ★, thanks to Greed. '
+      + 'Last, each player discards down to their Leader\'s Panache.',
     glow: () => ['bazaar', 'ui:home-me'],
+  },
+  {
+    title: 'Day 2: your choice',
+    text: (g, t) => 'A new Day: Dawn dealt new City cards, and Planning asks again. Read the new City cards, then pick <b>any scheme and character</b> '
+      + 'you like from your Approach Deck, and Confirm.<br><br>'
+      + 'Things to weigh: a high <b>Initiative</b> lets you act first; a scheme\'s Panache modifier changes how many cards you draw; '
+      + 'and Odette will be back, with a new character of her own.',
+    glow: () => ['ui:panel', 'docks', 'forums', 'bazaar'],
+    demo: (g, t) => {
+      const p = t.ask(g);
+      if (!p?.title.startsWith('Planning')) return null;
+      const left = g.player(t.learner)!.zones.approachDeck;
+      const s = left.find((c) => c.def.type === 'scheme'), c = left.find((x) => x.def.type === 'character');
+      return { type: 'respond', promptId: p.id, choice: 'choose', uuids: [s!.uuid, c!.uuid] };
+    },
+    done: (g, t) => g.day === 2 && !g.prompts.some((p) => p.player === t.learner && p.title.startsWith('Planning')),
   },
   {
     title: "You're ready!",
     next: 'Finish the tutorial',
-    text: 'That was a whole Day. Days 2 to 5 work the same way, with a new scheme and character each Day.<br><br>'
-      + 'Things you\'ll meet next: <b>Equip</b> an attachment on a character (from your hand, or from the City), cards\' own <b>Actions</b> and <b>Reactions</b>, '
-      + '<b>Brutes</b>, and challenges with Finesse or Influence. Hover any card to read it: the ⚙ badge means the game resolves its text for you.<br><br>'
-      + 'The guide steps aside now, and the bot plays for real. Good luck, Captain!',
+    text: 'That\'s the whole rhythm of the game: Dawn, Planning, High Drama, Plunder, Dusk, five times over.<br><br>'
+      + 'You\'ve moved, recruited and parleyed, claimed, answered a challenge, dueled with a Technique and a gamble, '
+      + 'used a Reaction, played a Risk, and equipped an attachment. Other things you\'ll meet: Brutes (cheap characters from your hand), '
+      + 'challenges with Finesse or Influence, and many cards with their own twists. Hover any card to read it: the ⚙ badge means the game resolves its text for you.<br><br>'
+      + 'The guide steps aside now, and Odette plays for real. Good luck, Captain!',
   },
 ];
 
 export const TUTORIAL_STEPS = STEPS.length;
 
-// ── The series ───────────────────────────────────────────────
+/** The bot's script: every turn it does something until it has nothing left. */
+const basicBot = scripted({
+  plan: ['Épée Sanglante', 'Jean Urbain'],
+  turn: (g, t) => {
+    const j = jean(g, t), o = odette(g, t), tr = terrell(g, t), ang = angeline(g, t);
+    const hand = g.player(t.bot)!.zones.hand;
+    const has = (name: string) => hand.find((c) => c.def.name.trim() === name);
+    // 1. Contest The Forums.
+    if (j && g.whereIs(j) === 'home') return { kind: 'move', performer: j.uuid, to: 'forums' };
+    if (o && g.whereIs(o) === 'home' && !o.engaged && at(g, j, 'forums')) return { kind: 'move', performer: o.uuid, to: 'forums' };
+    // 2. Angeline tied the count: Jean challenges Terrell.
+    if (j && at(g, j, 'forums') && !j.engaged && ang?.controller === t.learner && at(g, tr, 'forums')) {
+      return { kind: 'challenge', performer: j.uuid, target: tr!.uuid };
+    }
+    // 3. You claimed The Forums: A Costly Accord on Terrell (engage him, or Odette claims).
+    const accord = has('A Costly Accord');
+    if (accord && o && at(g, o, 'forums') && !o.engaged && forums(g).controller === t.learner && tr && !tr.engaged) {
+      const play = g.viewFor(t.bot).actions.find((x) => x.action.kind === 'useAbility' && x.action.target === accord.uuid && !x.disabled);
+      if (play) return play.action;
+    }
+    // 4. Éventail on Odette (+1 Influence while en garde).
+    const fan = has('Éventail');
+    if (fan && o && at(g, o, 'forums')) {
+      const eq = g.viewFor(t.bot).actions.find((x) => x.action.kind === 'equip' && x.action.target === fan.uuid && !x.disabled);
+      if (eq) return eq.action;
+    }
+    return null; // nothing left: pass
+  },
+  respond: 'accept',
+  pay: ['Disarm', 'Gallant Deeds', 'Status Matters'],
+  // Jean's round: Valiant Spirit, with his Technique. Later rounds: nothing (he's out of answers).
+  card: (g, t) => (g.duel?.round === 2 ? t.them(g, 'Valiant Spirit') : undefined),
+  resolve: (g) => (g.duel?.round === 2 ? 'Technique: Jean Urbain' : null),
+  // Odette's Reaction: move The Grand Bazaar's Renown to The Forums.
+  react: (p) => p.buttons.find((b) => b.label.startsWith("Odette Dubois d'Arrent"))?.id ?? null,
+  other: (p) => {
+    if (p.title.includes('Épée Sanglante') && p.buttons.some((b) => b.id === 'forums')) return 'forums';
+    if (p.title.startsWith('Odette') && p.buttons.some((b) => b.id === 'bazaar')) return 'bazaar';
+    return null;
+  },
+  // A Costly Accord's target: Terrell.
+  pick: (p, g, t) => {
+    const tr = terrell(g, t), o = odette(g, t);
+    if (tr && p.select!.uuids.includes(tr.uuid)) return [tr.uuid];
+    if (o && p.select!.uuids.includes(o.uuid)) return [o.uuid];
+    return null;
+  },
+});
 
-/** Lesson 1: the first Day (Eisen against Montaigne), from Dawn. */
+// ── The two tutorials ────────────────────────────────────────
+
+/** The tutorial: a guided Day against Odette, up to Day 2's Planning. */
 const BASIC: Lesson = {
-  kind: 'basic', number: 1, faction: 'Eisen', title: 'The basics',
-  blurb: 'Kaspar Dietrich. A whole first Day: Planning, moving, claiming, recruiting with parley, your first duel.',
+  kind: 'basic', number: 1, faction: 'Eisen', title: 'Tutorial',
+  blurb: 'Kaspar Dietrich against Odette: a whole Day, up to the next Planning.',
   steps: STEPS,
-  setup: () => { const s = tutorialSetup(); return { ...s, botName: '🤖 Odette (tutorial bot)' }; },
+  setup: basicSetup,
   bot: basicBot,
-  farewell: '🎓 Tutorial complete! The bot now plays for real. Good luck, Captain.',
+  farewell: '🎓 Tutorial complete! Odette now plays for real. Good luck, Captain.',
 };
 
-/** The first Day of City Under Siege (tutorial-siege.ts): not part of the numbered series. */
+/** The first Day of City Under Siege (tutorial-siege.ts). */
 const SIEGE_LESSON: Lesson = {
   kind: 'siege', number: 0, faction: 'City Under Siege', title: 'City Under Siege',
   blurb: 'The solo mode: hold the City against Captain Reis and her Raiders.',
@@ -710,9 +940,6 @@ const SIEGE_LESSON: Lesson = {
   farewell: '🎓 Tutorial complete! The siege goes on: hold the City until the end of Day 5. Good luck, Captain.',
 };
 
-/** The five lessons, in order. Each showcases one faction and one part of the rules. */
-export const SERIES: Lesson[] = [BASIC, MONTAIGNE, USSURA, VODACCE, CASTILLE];
-
 export function lessonOf(kind: TutorialKind): Lesson {
-  return kind === 'siege' ? SIEGE_LESSON : SERIES.find((l) => l.kind === kind) ?? BASIC;
+  return kind === 'siege' ? SIEGE_LESSON : BASIC;
 }

@@ -147,7 +147,6 @@ export interface GameView {
   winner: string | null;     // player id, or 'draw'
   watchers: string[];        // names of the spectators watching right now
   tutorial: TutorialView | null; // the guide's current step (tutorial games only, for the learner)
-  tutorialDone: string | null;   // the lesson the learner just completed (not skipped), so the lobby can tick it off
   siege: SiegeView | null;   // City Under Siege (the solo mode): who the Raiders are, the difficulty
 }
 
@@ -171,8 +170,6 @@ export const SIEGE_DIFFICULTIES = [
 // ── The tutorial (a guided first game: src/server/tutorial.ts) ──
 
 export interface TutorialView {
-  lesson: string;            // which lesson (tutorial.ts TutorialKind)
-  lessonTitle: string;       // "Lesson 2 · Montaigne"
   step: number;              // 1-based
   total: number;
   title: string;
@@ -286,6 +283,3 @@ export type GameAction =
   | { type: 'destroy'; uuid: string }
   // the tutorial's guide: next step, or leave the guide and play on freely
   | { type: 'tutorial'; cmd: 'next' | 'skip' };
-
-/** A lesson of the tutorial series, as the lobby's picker lists it. */
-export interface LessonInfo { kind: string; number: number; title: string; faction: string; blurb: string }

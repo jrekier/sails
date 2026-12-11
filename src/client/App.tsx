@@ -8,9 +8,9 @@
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react';
 import { socket } from './socket.ts';
-import { Lobby, markLessonDone } from './components/Lobby.tsx';
+import { Lobby } from './components/Lobby.tsx';
 import { Board } from './components/Board.tsx';
-import type { GameAction, GameView, LessonInfo, LobbyGame } from '../shared/types.ts';
+import type { GameAction, GameView, LobbyGame } from '../shared/types.ts';
 import { endLabel } from './ending.ts';
 
 // The table this browser is at, remembered across refreshes. 'hello' sends it to the
@@ -26,7 +26,6 @@ export function App() {
   const [connected, setConnected] = useState(socket.connected);
   const [source, setSource] = useState('');
   const [tutorial, setTutorial] = useState(false);
-  const [lessons, setLessons] = useState<LessonInfo[]>([]); // the tutorial series (server/tutorial.ts)
   const [status, setStatus] = useState<string | null>(null);
   const [seats, setSeats] = useState<{ active: string; seats: { id: string; name: string }[] } | null>(null);
   const [me, setMe] = useState<string | null>(null); // my public id (server/identity.ts)
@@ -39,14 +38,9 @@ export function App() {
       'lobby:decks': setDecks,
       'lobby:source': setSource,
       'lobby:tutorial': setTutorial,
-      'lobby:lessons': setLessons,
       'lobby:status': setStatus,
       'lobby:me': setMe,
-      'game:state': (g: GameView) => {
-        localStorage.setItem(TABLE_KEY, g.id);
-        if (g.tutorialDone) markLessonDone(g.tutorialDone); // the lesson picker ticks it off
-        setGame(g);
-      },
+      'game:state': (g: GameView) => { localStorage.setItem(TABLE_KEY, g.id); setGame(g); },
       'game:left': () => { localStorage.removeItem(TABLE_KEY); setGame(null); setSeats(null); },
       'game:seats': setSeats,
       'error:message': (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); },
@@ -71,7 +65,7 @@ export function App() {
           onSpectatorChat={(text) => socket.emit('game:chat', game.id, text)}
           seats={seats && seats.seats.length > 1 ? seats.seats : null} onSwitchSeat={() => socket.emit('game:switchSeat', game.id)} />
       ) : (
-        <Lobby games={lobby} me={me} decks={decks} source={source} status={status} tutorial={tutorial} lessons={lessons} />
+        <Lobby games={lobby} me={me} decks={decks} source={source} status={status} tutorial={tutorial} />
       )}
       {toast && <div className="toast">{toast}</div>}
     </>

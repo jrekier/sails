@@ -640,7 +640,6 @@ export class Game {
       actions: me ? this.tutorial?.filter(this, me.id, actions.available(this, me)) ?? actions.available(this, me) : [],
       watchers: this.watchers,
       tutorial: me && this.tutorial?.learner === me.id ? this.tutorial.view(this) : null,
-      tutorialDone: me && this.tutorial?.learner === me.id && this.tutorial.completed ? this.tutorial.kind : null,
       siege: this.siege ? { raiders: this.siege.raiders, difficulty: this.siege.difficulty, label: difficultyOf(this.siege.difficulty).name } : null,
       duel: this.duel ? {
         challenger: this.duel.challenger.uuid, target: this.duel.target.uuid, stat: this.duel.stat, stage: this.duel.stage,

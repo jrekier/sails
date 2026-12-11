@@ -28,7 +28,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Game, type JournalEntry } from './Game.ts';
-import { Tutorial, type TutorialKind } from './tutorial.ts';
+import { Tutorial } from './tutorial.ts';
 import { ALL_CARDS, registerCards } from './cards.ts';
 import type { CardDef, DeckList } from '../shared/types.ts';
 
@@ -44,7 +44,7 @@ export interface Header {
   /** Decks dealt in order, not shuffled (tutorial games). */
   stacked?: boolean;
   /** A tutorial game: who the learner is (the guide's progress comes back by replaying the journal). */
-  tutorial?: { learner: string; bot: string; kind?: TutorialKind };
+  tutorial?: { learner: string; bot: string; kind?: 'basic' | 'siege' };
   /** City Under Siege (the solo mode): the difficulty. The Raiders' seat is re-created from the journal like any player. */
   siege?: { difficulty: number };
 }

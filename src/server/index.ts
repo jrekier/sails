@@ -22,7 +22,7 @@ import { fetchDeck } from './sailsdb.ts';
 import { botHasTurn, botStep } from './bot.ts';
 import { forget, restoreAll, track } from './store.ts';
 import { publicId } from './identity.ts';
-import { Tutorial, tutorialAvailable, availableLessons, lessonOf, SERIES, type TutorialKind } from './tutorial.ts';
+import { Tutorial, tutorialAvailable, lessonOf } from './tutorial.ts';
 import { siegeTutorialSetup } from './tutorial-siege.ts';
 import type { DeckList, GameAction, LobbyGame } from '../shared/types.ts';
 
@@ -223,7 +223,6 @@ io.on('connection', (socket: Socket) => {
     socket.emit('lobby:decks', SAMPLE_DECKS.map((d, i) => ({ index: i, name: d.name })));
     socket.emit('lobby:source', CARD_SOURCE);
     socket.emit('lobby:tutorial', tutorialAvailable());
-    socket.emit('lobby:lessons', availableLessons()); // the tutorial series, for the lesson picker
     const resume = str(obj(arg).resume, 100);
     if (resume && !openTable(games.get(resume))) socket.emit('game:left'); // that table is gone: show the lobby
   });
@@ -328,18 +327,17 @@ io.on('connection', (socket: Socket) => {
       io.emit('lobby:list', lobbyList());
       return;
     }
-    // A lesson of the series (lesson 1 if none is named): its decks, its bot, its guide.
-    const kind = (SERIES.find((l) => l.kind === obj(arg).kind)?.kind ?? 'basic') as TutorialKind;
-    const lesson = lessonOf(kind);
+    // The tutorial: its stacked decks, its scripted bot, its guide (tutorial.ts).
+    const lesson = lessonOf('basic');
     let decks;
-    try { decks = lesson.setup(); } catch { return socket.emit('error:message', `This lesson needs cards this server doesn't have.`); }
+    try { decks = lesson.setup(); } catch { return socket.emit('error:message', `The tutorial needs cards this server doesn't have.`); }
     const { learner, bot, cityDeck, botName } = decks;
     const game = new Game(who, { cityDeck, stacked: true });
     games.set(game.id, game);
     game.botId = `bot:${game.id}`;
-    game.tutorial = new Tutorial(playerId, game.botId, kind);
+    game.tutorial = new Tutorial(playerId, game.botId, 'basic');
     track(game); // after the bot and tutorial settings, which the saved header records
-    game.addLog(`🎓 ${lesson.number > 1 ? `Lesson ${lesson.number} · ${lesson.faction}: ${lesson.title}` : 'Tutorial'}: follow the guide at the top right.`);
+    game.addLog('🎓 Tutorial: follow the guide at the top right.');
     game.addPlayer(playerId, who, learner);
     game.addPlayer(game.botId, botName, bot);
     leaveTables(game.id); // one table at a time
