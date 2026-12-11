@@ -1,9 +1,10 @@
 // A single card. With art: the card image. Without (placeholder cards,
 // or the image fails to load): a text version with name and stats.
 // If `card.def` is missing, the server hid it from us: we draw the back.
-import { useState, type DragEvent, type MouseEvent } from 'react';
+import { useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 import type { CardDef, CardView } from '../../shared/types.ts';
 import { useChips } from '../phone.ts';
+import { Cost, Icon, StatVal, iconizeHtml } from '../icons.tsx';
 
 const TYPE_LABEL: Record<string, string> = {
   leader: 'Leader', character: 'Character', scheme: 'Scheme', risk: 'Risk', attachment: 'Attachment',
@@ -44,7 +45,7 @@ function FullCard({ card, onClick, onHover, draggable, mine, small, selectable, 
       {atts.map((a, i) => <Attachment key={a.uuid} a={a} i={atts.length - 1 - i} small={small} onHover={onHover}
         onClick={onTapAttachment ? (e) => { e.stopPropagation(); onTapAttachment(a, e); } : undefined} {...attachmentProps?.(a)} />)}
       <button className={classes} onClick={onClick} draggable={draggable} onDragStart={draggable ? onDragStart : undefined}>
-        {!d ? <span className="back-mark">⚓</span>
+        {!d ? <span className="back-mark compass" />
           : showArt ? <img src={d.image} alt={d.name} loading="lazy" draggable={false} onError={() => setBroken(true)} />
           : <TextFace d={d} />}
         {card.faceDown && d && <span className="fd-tag">facedown</span>}
@@ -83,7 +84,7 @@ function Attachment({ a, i, small, onHover, onClick, selectable, picked }: {
  *
  *   ┌────┬──────────────────┐
  *   │ art│ Terrell Brandt  2│  ← wounds
- *   │    │ ⚔3 ✦2 ♛1 ♥4     │
+ *   │    │ [icons] 3 2 1 4 │
  *   └────┴──────────────────┘
  *     + Croc de Lion            ← attachments, each tappable
  */
@@ -97,7 +98,7 @@ function Chip({ card, onClick, mine, selectable, picked, active, threat, onTapAt
     <div className="chip-slot" data-uuid={card.uuid}>
       <button className={classes} onClick={onClick}>
         <span className="chip-art">
-          {d?.image && !broken ? <img src={d.image} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} /> : <span className="back-mark">⚓</span>}
+          {d?.image && !broken ? <img src={d.image} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} /> : <span className="back-mark compass" />}
         </span>
         <span className="chip-body">
           <span className="chip-name">{d ? d.name : 'Hidden card'}</span>
@@ -122,17 +123,19 @@ function Chip({ card, onClick, mine, selectable, picked, active, threat, onTapAt
 }
 
 /** The one line of numbers a chip shows under the name. */
-function chipLine(card: CardView, d: CardDef): string {
+function chipLine(card: CardView, d: CardDef): ReactNode {
   const s = card.stats;
   if (s || d.resolve !== undefined) {
     const v = (k: 'resolve' | 'combat' | 'finesse' | 'influence') => s?.[k] ?? d[k] ?? '–';
-    return `⚔${v('combat')} ✦${v('finesse')} ♛${v('influence')} ♥${v('resolve')}`;
+    return <><StatVal stat="combat" value={v('combat')} /> <StatVal stat="finesse" value={v('finesse')} /> <StatVal stat="influence" value={v('influence')} /> <StatVal stat="resolve" value={v('resolve')} /></>;
   }
-  if (d.initiative !== undefined) return `Init ${d.initiative} · Pan ${typeof d.panacheMod === 'number' && d.panacheMod >= 0 ? '+' : ''}${d.panacheMod}`;
-  const cost = d.cost !== undefined ? `${d.cost}💰` : '';
-  if (d.thrust !== undefined) return `↩${d.riposte} ⛨${d.parry} ➹${d.thrust}${cost ? ` · ${cost}` : ''}`;
-  return [d.type === 'location' ? 'Location' : TYPE_LABEL[d.type], cost].filter(Boolean).join(' · ');
+  if (d.initiative !== undefined) return <><StatVal stat="initiative" value={d.initiative} /> <StatVal stat="panache" value={signed(d.panacheMod)} /></>;
+  const cost = d.cost !== undefined ? <Cost n={d.cost} /> : null;
+  if (d.thrust !== undefined) return <><StatVal stat="riposte" value={d.riposte} /> <StatVal stat="parry" value={d.parry} /> <StatVal stat="thrust" value={d.thrust} />{cost && <> · {cost}</>}</>;
+  return <>{d.type === 'location' ? 'Location' : TYPE_LABEL[d.type]}{cost && <> · {cost}</>}</>;
 }
+
+const signed = (v: unknown) => (typeof v === 'number' && v >= 0 ? `+${v}` : String(v));
 
 /**
  * Threat tokens: a little pile of red markers sitting on a duelist.
@@ -153,10 +156,10 @@ export function TextFace({ d }: { d: CardDef }) {
   return (
     <>
       <div className="c-name">{d.name}</div>
-      <div className="c-type">{TYPE_LABEL[d.type]}{d.cost !== undefined && d.type !== 'character' ? ` · ${d.cost}💰` : ''}</div>
+      <div className="c-type">{TYPE_LABEL[d.type]}{d.cost !== undefined && d.type !== 'character' ? <> · <Cost n={d.cost} /></> : null}</div>
       <Stats d={d} />
       {d.thrust !== undefined && (
-        <div className="c-combat"><span title="Riposte">R{d.riposte}</span><span title="Parry">P{d.parry}</span><span title="Thrust">T{d.thrust}</span></div>
+        <div className="c-combat"><StatVal stat="riposte" value={d.riposte} /><StatVal stat="parry" value={d.parry} /><StatVal stat="thrust" value={d.thrust} /></div>
       )}
     </>
   );
@@ -164,17 +167,16 @@ export function TextFace({ d }: { d: CardDef }) {
 
 /** Stat line, used on text cards and in the card details menu. */
 export function Stats({ d }: { d: CardDef }) {
-  const signed = (v: unknown) => (typeof v === 'number' && v >= 0 ? `+${v}` : String(v));
   return (
     <>
       {d.resolve !== undefined && (
         <div className="c-stats">
-          <span title="Resolve">♥{d.resolve}</span><span title="Combat">⚔{d.combat}</span>
-          <span title="Finesse">✦{d.finesse}</span><span title="Influence">♛{d.influence}</span>
+          <StatVal stat="resolve" value={d.resolve} /><StatVal stat="combat" value={d.combat} />
+          <StatVal stat="finesse" value={d.finesse} /><StatVal stat="influence" value={d.influence} />
         </div>
       )}
-      {d.panache !== undefined && <div className="c-stats"><span>Panache {d.panache}</span><span>Crew {d.crewCap}</span></div>}
-      {d.initiative !== undefined && <div className="c-stats"><span>Init {d.initiative}</span><span>Pan {signed(d.panacheMod)}</span></div>}
+      {d.panache !== undefined && <div className="c-stats"><StatVal stat="panache" value={d.panache} /><StatVal stat="crew" value={d.crewCap} /></div>}
+      {d.initiative !== undefined && <div className="c-stats"><StatVal stat="initiative" value={d.initiative} /><StatVal stat="panache" value={signed(d.panacheMod)} /></div>}
     </>
   );
 }
@@ -182,7 +184,7 @@ export function Stats({ d }: { d: CardDef }) {
 /** Rules text. The server already stripped every tag except b/i/br/hr. */
 export function RulesText({ text }: { text?: string }) {
   if (!text) return null;
-  return <p className="rules" dangerouslySetInnerHTML={{ __html: text }} />;
+  return <p className="rules" dangerouslySetInnerHTML={{ __html: iconizeHtml(text) }} />;
 }
 
 /**
@@ -212,7 +214,7 @@ export function Preview({ card }: { card: CardView }) {
       <AutoBadge card={card} />
       {(card.stats || card.wounds > 0 || card.attachments?.length || card.engaged) && (
         <div className="preview-info">
-          {card.stats && <span className="pi-stats">♥{card.stats.resolve} ⚔{card.stats.combat} ✦{card.stats.finesse} ♛{card.stats.influence}</span>}
+          {card.stats && <span className="pi-stats"><StatVal stat="resolve" value={card.stats.resolve} /> <StatVal stat="combat" value={card.stats.combat} /> <StatVal stat="finesse" value={card.stats.finesse} /> <StatVal stat="influence" value={card.stats.influence} /></span>}
           {card.wounds > 0 && <span className="pi-wounds">{card.wounds} wound{card.wounds > 1 ? 's' : ''}</span>}
           {card.engaged && <span>engaged</span>}
           {card.attachments?.map((a) => <span key={a.uuid}>+ {a.def?.name}</span>)}

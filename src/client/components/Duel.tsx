@@ -13,6 +13,7 @@
 // ─────────────────────────────────────────────────────────────
 import { Card, ThreatPile } from './Card.tsx';
 import type { CardView, DuelExchange, GameView } from '../../shared/types.ts';
+import { Icon, locIcon, StatVal } from '../icons.tsx';
 
 type Hover = (c: CardView | null) => void;
 
@@ -34,7 +35,7 @@ export function DuelArena({ game, onHover, onMinimize }: { game: GameView; onHov
   return (
     <section className="arena" data-stage={d.stage} data-tut="ui:arena">
       <header className="arena-head">
-        <span className="arena-title">⚔ Duel{loc ? ` at ${loc.name}` : ''}</span>
+        <span className="arena-title">⚔ Duel{loc ? <> at {locIcon(loc.name) && <Icon name={locIcon(loc.name)!} />}{loc.name}</> : ''}</span>
         <span className="arena-meta">{d.round > 0 ? `Round ${d.round}` : 'Challenge issued'} · {d.stat}</span>
         <button className="arena-min" onClick={onMinimize} title="Hide the arena (the duel continues)">–</button>
       </header>
@@ -79,8 +80,8 @@ function Duelist({ game, uuid, role, cards, onHover }: { game: GameView; uuid: s
       </div>
       <div className="duelist-name">{c?.def?.name ?? '—'}</div>
       <div className="duelist-stats">
-        <span title={d.stat}>{d.stat === 'combat' ? '⚔' : d.stat === 'finesse' ? '✦' : '♛'} {c?.stats?.[d.stat] ?? '?'}</span>
-        <span title="Wounds / Resolve" className={c && c.wounds ? 'hurt' : ''}>♥ {c?.wounds ?? 0}/{c?.stats?.resolve ?? '?'}</span>
+        <StatVal stat={d.stat} value={c?.stats?.[d.stat] ?? '?'} />
+        <span title="Wounds / Resolve" className={`stat ${c && c.wounds ? 'hurt' : ''}`}><Icon name="resolve" title={false} />{c?.wounds ?? 0}/{c?.stats?.resolve ?? '?'}</span>
         <span title={`Gambles used: ${used} of ${finesse} (Finesse)`} className="pips">
           {Array.from({ length: finesse }).map((_, i) => <i key={i} className={i < used ? 'used' : ''} />)}
         </span>
@@ -102,9 +103,9 @@ function Duelist({ game, uuid, role, cards, onHover }: { game: GameView; uuid: s
 function Values({ r, p, t, lethal }: { r: number; p: number; t: number; lethal?: boolean }) {
   return (
     <div className="values">
-      <span className="v riposte" title="Riposte: send your threat back">↩ {r}</span>
-      <span className="v parry" title="Parry: remove your threat">⛨ {p}</span>
-      <span className="v thrust" title="Thrust: add threat to the adversary">➹ {t}</span>
+      <span className="v riposte" title="Riposte: send your threat back"><Icon name="riposte" title={false} /> {r}</span>
+      <span className="v parry" title="Parry: remove your threat"><Icon name="parry" title={false} /> {p}</span>
+      <span className="v thrust" title="Thrust: add threat to the adversary"><Icon name="thrust" title={false} /> {t}</span>
       {lethal && <span className="v lethal" title="Lethal: ignores Restricted Hostilities">☠</span>}
     </div>
   );

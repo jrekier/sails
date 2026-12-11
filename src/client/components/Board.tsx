@@ -26,6 +26,7 @@ import { Coach } from './Coach.tsx';
 import { PhoneMode, usePhone } from '../phone.ts';
 import { PhoneNotice } from './PhoneNotice.tsx';
 import { Log } from './Log.tsx';
+import { Icon, Medal, StatVal, locIcon } from '../icons.tsx';
 import {
   LOCATIONS, PHASES, type AvailableAction, type CardView, type GameAction, type GameView, type LocationId, type LocationView,
   type PlayerView, type StatName, type ZoneRef,
@@ -429,11 +430,11 @@ function Plaque({ p, game, mine, send }: { p: PlayerView; game: GameView; mine: 
       <div className="plaque-name">
         <span className={`dot ${p.connected ? 'on' : ''}`} />
         {p.name}
-        {game.firstPlayer === p.id && <span className="fp-token" title="First Player">⚓</span>}
+        {game.firstPlayer === p.id && <span className="fp-token" title="First Player"><Icon name="initiative" title={false} /></span>}
       </div>
       {game.siege?.raiders === p.id
-        ? <div className="plaque-faction">City Under Siege · {game.siege.label}</div>
-        : leader?.def && <div className="plaque-faction">{leader.def.faction} · {leader.def.name}</div>}
+        ? <div className="plaque-faction"><Medal faction="City" />City Under Siege · {game.siege.label}</div>
+        : leader?.def && <div className="plaque-faction"><Medal faction={leader.def.faction} />{leader.def.faction} · {leader.def.name}</div>}
       <div className="counters">
         <div className="counter renown" title="Renown (7 wins)">
           <span className="coin">★</span><b>{p.renown}</b>
@@ -443,7 +444,7 @@ function Plaque({ p, game, mine, send }: { p: PlayerView; game: GameView; mine: 
           </span>}
         </div>
         {game.siege?.raiders !== p.id && <div className="counter" title="Cards in hand"><span className="ico">🂠</span><b>{p.zones.hand.length}</b></div>}
-        <div className="counter" title="Crew (Leader counts, Brutes don't)"><span className="ico">⚔</span><b>{crew}{leader?.def?.crewCap !== undefined ? `/${leader.def.crewCap}` : ''}</b></div>
+        <div className="counter" title="Crew (Leader counts, Brutes don't)"><span className="ico"><Icon name="crew" title={false} /></span><b>{crew}{leader?.def?.crewCap !== undefined ? `/${leader.def.crewCap}` : ''}</b></div>
       </div>
     </div>
   );
@@ -499,7 +500,7 @@ function Slot({ label, short, count, back, top, onClick }: { label: string; shor
   return (
     <button className={`slot ${count ? 'filled' : ''}`} onClick={onClick} disabled={!onClick} title={label}>
       {count > 0 && (back
-        ? <span className="slot-back"><span className="back-mark">⚓</span></span>
+        ? <span className="slot-back"><span className="back-mark compass" /></span>
         : top?.def?.image ? <img src={top.def.image} alt="" className="slot-top" /> : <span className="slot-back face" />)}
       <span className="slot-label">{short ?? label}</span>
       {count > 0 && <span className="slot-count">{count}</span>}
@@ -559,7 +560,7 @@ function LocationMat({ loc, game, me, opp, tap, cardProps, send, dnd }: {
         ))}
       </div>
       <div className="loc-caption">
-        <span className="loc-name">{loc.name}</span>
+        <span className="loc-name">{locIcon(loc.name) && <Icon name={locIcon(loc.name)!} title={false} />}{loc.name}</span>
         <span className="loc-ctl">{who ? `⚑ ${who}` : 'uncontrolled'}</span>
         {game.you && !game.tutorial && <span className="loc-renown-adj" title="Renown on this location (manual)">
           <button onClick={() => send({ type: 'locationRenown', location: loc.id, delta: -1 })}>−</button>
@@ -608,11 +609,11 @@ function PhoneTop({ game, me, opp, send, onLeave, onLog, menuOpen, setMenuOpen, 
     const { crew, cap } = crewOf(p, game);
     return (
       <div className={`ph-plaque ${mine ? 'me' : 'opp'} ${game.priority === p.id ? 'acting' : ''}`} data-tut={mine ? 'ui:plaque-me' : 'ui:plaque-opp'}>
-        <span className="ph-pname"><span className={`dot ${p.connected ? 'on' : ''}`} />{p.name}{game.firstPlayer === p.id && <span className="ph-fp" title="First Player">⚓</span>}</span>
+        <span className="ph-pname"><span className={`dot ${p.connected ? 'on' : ''}`} />{p.name}{game.firstPlayer === p.id && <span className="ph-fp" title="First Player"><Icon name="initiative" title={false} /></span>}</span>
         <span className="ph-counters">
           <span title="Renown (7 wins)"><span className="coin">★</span><b>{p.renown}</b></span>
           {game.siege?.raiders !== p.id && <span title="Cards in hand">🂠<b>{p.zones.hand.length}</b></span>}
-          <span title="Crew / Crew Cap">⚔<b>{crew}{cap !== undefined ? `/${cap}` : ''}</b></span>
+          <span title="Crew / Crew Cap"><Icon name="crew" title={false} /><b>{crew}{cap !== undefined ? `/${cap}` : ''}</b></span>
         </span>
       </div>
     );
@@ -691,7 +692,7 @@ function PhoneLocation({ loc, game, me, opp, tap, cardProps, onOpen }: {
     <div className={`ph-loc ${ctl}`} data-tut={loc.id}>
       <div className="ph-side theirs">{chips(theirs, 'inPlay', false)}</div>
       <button className="ph-loc-head" onClick={onOpen} style={loc.image ? { backgroundImage: `url("${loc.image}")` } : undefined}>
-        <span className="ph-loc-name">{loc.name.replace(/^The /, '')}</span>
+        <span className="ph-loc-name">{locIcon(loc.name) && <Icon name={locIcon(loc.name)!} title={false} />}{loc.name.replace(/^The /, '')}</span>
         <span className="ph-loc-meta">
           {loc.renown > 0 ? <><span className="coin">★</span>{loc.renown}</> : <span className="muted">no Renown</span>}
           {loc.controller && <span className={`loc-flag-inline ${ctl}`}>⚑</span>}
@@ -813,9 +814,9 @@ function Dials({ p, send }: { p: NonNullable<GameView['prompt']>; send: Send }) 
   const press = (id: string) => send({ type: 'respond', promptId: p.id, choice: id, uuids: [] });
   const value = (k: string) => Number(p.title.match(new RegExp(`${k} (\\d+)`, 'i'))?.[1] ?? 0);
   const lethal = p.buttons.find((b) => b.id === 'lethal')?.label.includes('✓');
-  const dial = (k: 'riposte' | 'parry' | 'thrust', icon: string) => (
+  const dial = (k: 'riposte' | 'parry' | 'thrust') => (
     <div className={`dial ${k}`}>
-      <span className="dial-label">{icon} {k}</span>
+      <span className="dial-label"><Icon name={k} title={false} /> {k}</span>
       <button onClick={() => press(`${k}-`)}>−</button>
       <b>{value(k)}</b>
       <button onClick={() => press(`${k}+`)}>+</button>
@@ -828,7 +829,7 @@ function Dials({ p, send }: { p: NonNullable<GameView['prompt']>; send: Send }) 
       {abilities.length > 0 && <div className="duel-abilities">
         {abilities.map((b) => <button key={b.id} className="ability-btn" disabled={b.disabled} onClick={() => press(b.id)}>⚙ {b.label}</button>)}
       </div>}
-      {dial('riposte', '↩')}{dial('parry', '⛨')}{dial('thrust', '➹')}
+      {dial('riposte')}{dial('parry')}{dial('thrust')}
       <button className={`lethal-toggle ${lethal ? 'on' : ''}`} onClick={() => press('lethal')}>☠ Lethal{lethal ? ' ✓' : ''}</button>
       <button className="primary resolve-btn" onClick={() => press('resolve')}>Resolve</button>
     </div>
@@ -845,7 +846,7 @@ function DuelBox({ game, onShow }: { game: GameView; onShow: () => void }) {
       <div className={`duelist ${d.active === u ? 'active' : ''}`}>
         <small>{role}</small>
         <b>{c?.def?.name ?? '—'}</b>
-        <span>{d.stat} {c?.stats?.[d.stat] ?? '?'} · ♥ {c?.wounds ?? 0}/{c?.stats?.resolve ?? '?'}</span>
+        <span><StatVal stat={d.stat} value={c?.stats?.[d.stat] ?? '?'} /> · <Icon name="resolve" /> {c?.wounds ?? 0}/{c?.stats?.resolve ?? '?'}</span>
         <span className="threat">{'◆'.repeat(Math.min(d.pools[u] ?? 0, 8))}{(d.pools[u] ?? 0) === 0 ? '—' : ''} <small>threat {d.pools[u] ?? 0}</small></span>
         <small>gambles {d.gambles[u] ?? 0}/{c?.stats?.finesse ?? '?'}</small>
       </div>
@@ -928,7 +929,7 @@ function CardMenu({ sel, mine, canAct, manual, actions, send, close, pick }: {
             {card.def?.title && <p className="muted"><i>{card.def.title}</i></p>}
             {card.def?.traits && <p className="muted">{card.def.traits.join(' · ')}</p>}
             {card.stats ? (
-              <div className="c-stats"><span>♥ {card.stats.resolve}</span><span>⚔ {card.stats.combat}</span><span>✦ {card.stats.finesse}</span><span>♛ {card.stats.influence}</span>{card.wounds > 0 && <span className="wound-text">{card.wounds} wound{card.wounds > 1 ? 's' : ''}</span>}</div>
+              <div className="c-stats"><StatVal stat="resolve" value={card.stats.resolve} /><StatVal stat="combat" value={card.stats.combat} /><StatVal stat="finesse" value={card.stats.finesse} /><StatVal stat="influence" value={card.stats.influence} />{card.wounds > 0 && <span className="wound-text">{card.wounds} wound{card.wounds > 1 ? 's' : ''}</span>}</div>
             ) : card.def && <Stats d={card.def} />}
             {card.attachments?.length ? <p className="muted">Equipped: {card.attachments.map((a) => a.def?.name).join(', ')}</p> : null}
             <RulesText text={card.def?.text} />
@@ -951,7 +952,7 @@ function ManualTools({ sel, mine, go }: { sel: Selected; mine: boolean; go: (a: 
   const inPlay = where === 'inPlay' || where === 'city';
   const isChar = card.stats !== undefined;
   const statNames: StatName[] = ['resolve', 'combat', 'finesse', 'influence'];
-  const short: Record<StatName, string> = { resolve: '♥', combat: '⚔', finesse: '✦', influence: '♛' };
+  const short = (s: StatName) => <Icon name={s} />;
   return (
     <div className="tools">
       {inPlay && isChar && <div className="tool-row">
@@ -965,7 +966,7 @@ function ManualTools({ sel, mine, go }: { sel: Selected; mine: boolean; go: (a: 
         <span>Until Dusk</span>
         {statNames.map((s) => (
           <span key={s} className="mod" title={s}>
-            {short[s]}{card.mods?.[s] ? <sup>{card.mods[s]! > 0 ? '+' : ''}{card.mods[s]}</sup> : null}
+            {short(s)}{card.mods?.[s] ? <sup>{card.mods[s]! > 0 ? '+' : ''}{card.mods[s]}</sup> : null}
             <button onClick={() => go({ type: 'statMod', uuid: card.uuid, stat: s, delta: 1 })}>+</button>
             <button onClick={() => go({ type: 'statMod', uuid: card.uuid, stat: s, delta: -1 })}>−</button>
           </span>
@@ -998,7 +999,7 @@ function ManualTools({ sel, mine, go }: { sel: Selected; mine: boolean; go: (a: 
         <button onClick={() => go({ type: 'shuffle', zone: 'factionDeck' })}>Shuffle</button>
       </div>}
       <div className="tool-row"><span>Table</span>
-        <button onClick={() => go({ type: 'takeFirstPlayer' })}>Take ⚓</button>
+        <button onClick={() => go({ type: 'takeFirstPlayer' })}>Take First Player <Icon name="initiative" title={false} /></button>
         <button onClick={() => { if (confirm('Skip to the next phase? Use only if the game is stuck.')) go({ type: 'nextPhase' }); }}>Skip phase</button>
       </div>
     </div>

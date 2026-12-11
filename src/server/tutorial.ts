@@ -610,7 +610,7 @@ const STEPS: Step[] = [
     text: (g, t) => {
       const { mine, theirs } = forumsTotals(g, t);
       return 'A recruited Mercenary arrives <b>en garde</b> where she stands. Your Crew is now Kaspar, Terrell and Angeline: '
-        + '3 of your Crew Cap of 6 (the ⚔ counter on your plaque). At Dusk she goes Home with the others and stays in your Crew.<br><br>'
+        + '3 of your Crew Cap of 6 (the [crew] counter on your plaque). At Dusk she goes Home with the others and stays in your Crew.<br><br>'
         + `At The Forums it's <b>${mine} against ${theirs}</b>: a tie, and a tie fails. Odette has to do something about that.`;
     },
     glow: (g, t) => [angeline(g, t)?.uuid, 'ui:plaque-me'],

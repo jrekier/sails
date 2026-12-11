@@ -929,3 +929,69 @@ button.ph-pile { color: #c9d3dc; }
 .game-over-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .games.mine li { border-left: 3px solid #c9a24a; }
 .game-buttons { display: flex; gap: 6px; flex-shrink: 0; }
+
+/* ── Icons (src/client/icons.tsx) ──────────────────────────────
+   Black icons are masks over currentColor, so they follow the text color.
+   Colour ones (seal, coin, medallions) are plain images. */
+.icon { display: inline-block; flex: none; width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin: 0 .08em;
+  background: currentColor; -webkit-mask: var(--src) center / contain no-repeat; mask: var(--src) center / contain no-repeat; }
+.icon[data-i=combat]     { --src: url(/icons/combat.svg); }
+.icon[data-i=finesse]    { --src: url(/icons/finesse.svg); }
+.icon[data-i=influence]  { --src: url(/icons/influence.svg); }
+.icon[data-i=crew]       { --src: url(/icons/crew.svg); }
+.icon[data-i=panache]    { --src: url(/icons/panache.svg); width: 1.4em; }
+.icon[data-i=initiative] { --src: url(/icons/initiative.svg); width: 1.3em; }
+.icon[data-i=bearing]    { --src: url(/icons/bearing.svg); }
+.icon[data-i=riposte]    { --src: url(/icons/riposte.svg); }
+.icon[data-i=parry]      { --src: url(/icons/parry.svg); }
+.icon[data-i=thrust]     { --src: url(/icons/thrust.svg); width: 1.8em; }
+.icon[data-i=docks]      { --src: url(/icons/docks.svg); }
+.icon[data-i=forums]     { --src: url(/icons/forums.svg); }
+.icon[data-i=bazaar]     { --src: url(/icons/bazaar.svg); }
+.icon[data-i=ole]        { --src: url(/icons/ole.svg); }
+.icon[data-i=gardens]    { --src: url(/icons/gardens.svg); }
+.icon[data-i=resolve], .icon[data-i=cost], .icon[data-i=city] { -webkit-mask: none; mask: none; background: center / contain no-repeat; }
+.icon[data-i=resolve] { background-image: url(/icons/color/resolve.png); }
+.icon[data-i=cost]    { background-image: url(/icons/color/cost.png); }
+.icon[data-i=city]    { background-image: url(/icons/color/city.png); }
+
+/* A stat: icon + number. */
+.stat { display: inline-flex; align-items: center; gap: .15em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stat sup { font-size: .7em; color: var(--brass); }
+.c-stats .stat .icon { opacity: .9; }
+
+/* Wealth cost: the silver coin with the number stamped on it. */
+.cost-coin { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; vertical-align: -0.45em; font-size: .9em; font-weight: 700;
+  color: #2b2b2b; text-shadow: 0 1px 0 rgba(255,255,255,.5); background: url(/icons/color/cost.png) center / contain no-repeat; }
+
+/* Faction medallions. */
+.medal { width: 22px; height: 22px; flex: none; border-radius: 50%; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); vertical-align: middle; }
+
+/* Card backs: the gold compass of Five Sails. */
+.back-mark.compass { width: 55%; aspect-ratio: 1; background: url(/icons/color/city.png) center / contain no-repeat; opacity: .9; font-size: 0; }
+
+/* Location names in rules text: icon + name, kept together. */
+.loc-ref { white-space: nowrap; font-weight: 600; }
+.loc-ref .icon { margin-right: .15em; }
+
+/* Location captions and their icons. */
+.loc-name, .ph-loc-name { display: inline-flex; align-items: center; gap: .3em; }
+.loc-name .icon { width: 1em; height: 1em; opacity: .85; }
+
+/* The First Player token: the Initiative sun on a brass coin. */
+.fp-token .icon, .ph-fp .icon { width: 18px; height: 18px; margin: 0; color: var(--ink); }
+.ph-fp .icon { color: var(--brass); width: 1.2em; }
+
+/* Plaques: medallion beside the faction line, icon counters. */
+.plaque-faction { display: flex; align-items: center; gap: 6px; }
+.plaque-faction .medal { width: 26px; height: 26px; }
+.counter .ico .icon { width: 18px; height: 18px; color: var(--muted); }
+.ph-counters .icon { width: 1em; height: 1em; }
+
+/* Log chips and duel values: real icons, colour-coded like the dials. */
+.lg-chip .icon, .values .icon, .dial-label .icon { width: 1.1em; height: 1.1em; }
+.lg-chip .icon[data-i=thrust], .values .icon[data-i=thrust], .dial-label .icon[data-i=thrust] { width: 1.7em; }
+.lg-section::before { content: ''; display: inline-block; width: 14px; height: 14px; background: url(/icons/color/city.png) center / contain no-repeat; opacity: .8; }
+
+/* Rules text icons sit a touch darker on parchment. */
+.rules .icon { width: 1.2em; height: 1.2em; }

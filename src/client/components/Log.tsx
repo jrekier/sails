@@ -9,7 +9,8 @@
 //   • `grp`               a line written during that action           → indented under its header
 //   • `style: 'round'`    "Round 2: Jean Urbain."                      → a small duel sub-heading
 //   • `tone`              losses red, gains green
-//   • `combat`, `pressure` numbers drawn as chips (↩ 0 ⛨ 2 ➹ 5, ♛ 5 vs 3 ✓) after the first `cut` characters
+//   • `combat`, `pressure` numbers drawn as chips (riposte/parry/thrust icons, influence 5 vs 3 ✓) after the first `cut` characters
+//   • stand-in glyphs in the text (♥ ✦ ♛ ↩ ⛨ ➹ ⚓) are drawn as the game's icons (icons.tsx)
 //   • `quiet`             a line its header already says ("Learner passes."): not drawn
 //   • `style: 'end' | 'banner'`  the end of High Drama, the end of the game → a banner
 //   • `refs`              card names: highlighted, hover (or tap) to see the card
@@ -17,7 +18,8 @@
 // (or a line without hints) still shows as a plain line.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { CardView, GameAction, GameView, LogAct, LogEntry, StatName } from '../../shared/types.ts';
+import type { CardView, GameAction, GameView, LogAct, LogEntry } from '../../shared/types.ts';
+import { Icon, iconizeText } from '../icons.tsx';
 
 type CardHandlers = { cards: Record<string, CardView>; onHover?: (c: CardView | null) => void; onCard?: (c: CardView) => void };
 
@@ -26,7 +28,6 @@ const BADGE: Record<LogAct['kind'], string> = {
   move: 'Move', claim: 'Claim', challenge: 'Challenge', recruit: 'Recruit', equip: 'Equip',
   brute: 'Brute', risk: 'Risk', action: 'Action', pass: 'Pass', raid: 'Raid',
 };
-const STAT_ICON: Record<StatName, string> = { resolve: '♥', combat: '⚔', finesse: '✦', influence: '♛' };
 
 /** The log cut into what it draws: headings, action groups (a header + its lines), banners and loose lines. */
 type Block =
@@ -124,16 +125,16 @@ function Line({ entry, h }: { entry: LogEntry; h: CardHandlers }) {
       <Words entry={entry} upTo={entry.cut ?? text.length} h={h} />
       {c && (
         <span className="lg-chips">
-          <span className="lg-chip" title="Riposte: moves your threat onto your adversary">↩ {c.riposte}</span>
-          <span className="lg-chip" title="Parry: removes your threat">⛨ {c.parry}</span>
-          <span className="lg-chip" title="Thrust: adds threat to your adversary">➹ {c.thrust}</span>
+          <span className="lg-chip" title="Riposte: moves your threat onto your adversary"><Icon name="riposte" title={false} /> {c.riposte}</span>
+          <span className="lg-chip" title="Parry: removes your threat"><Icon name="parry" title={false} /> {c.parry}</span>
+          <span className="lg-chip" title="Thrust: adds threat to your adversary"><Icon name="thrust" title={false} /> {c.thrust}</span>
           {c.lethal && <span className="lg-chip lethal">Lethal</span>}
         </span>
       )}
       {p && (
         <span className="lg-chips">
           <span className={`lg-chip ${p.success ? 'ok' : 'no'}`} title={`${p.stat}: yours vs the best opponent's`}>
-            {STAT_ICON[p.stat]} {p.mine} vs {p.best} {p.success ? '✓' : '✗'}
+            <Icon name={p.stat} title={false} /> {p.mine} vs {p.best} {p.success ? '✓' : '✗'}
           </span>
         </span>
       )}
@@ -144,18 +145,18 @@ function Line({ entry, h }: { entry: LogEntry; h: CardHandlers }) {
 /** `text` up to `upTo`, with each card name it names (`refs`) as a highlighted, hoverable span. */
 function Words({ entry, upTo, h }: { entry: LogEntry; upTo: number; h: CardHandlers }) {
   const text = entry.text.slice(0, upTo);
-  if (!entry.refs?.length) return <>{text}</>;
+  if (!entry.refs?.length) return <>{iconizeText(text)}</>;
   const parts: ReactNode[] = [];
   let pos = 0;
   entry.refs.forEach((r, i) => {
     const card = h.cards[r.card];
     if (!card || r.at < pos || r.at + r.len > upTo) return; // not sent (scrolled out of the server's list), or cut off
-    if (r.at > pos) parts.push(text.slice(pos, r.at));
+    if (r.at > pos) parts.push(...iconizeText(text.slice(pos, r.at)));
     parts.push(<CardName key={i} card={card} h={h}>{text.slice(r.at, r.at + r.len)}</CardName>);
     pos = r.at + r.len;
   });
-  parts.push(text.slice(pos));
-  return <>{parts}</>;
+  parts.push(...iconizeText(text.slice(pos)));
+  return <>{parts.map((x, i) => <span key={i}>{x}</span>)}</>;
 }
 
 /** A name in a header: a card if the line marked it as one, else plain text (a player's name). */
