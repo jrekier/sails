@@ -356,7 +356,12 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
             <div className="hand-dock" data-tut="ui:hand">
               <div className="hand-label">Hand ({me.zones.hand.length})</div>
               <div className="hand-fan">
-                {me.zones.hand.map((c) => <Card key={c.uuid} card={c} mine {...cardProps(c)} onClick={(e) => tap('hand')(c, e)} />)}
+                {/* --i: each card's place from the middle of the fan (styles.css turns it into an arc). */}
+                {me.zones.hand.map((c, i, all) => (
+                  <div key={c.uuid} className="fan-card" style={{ ['--i' as string]: i - (all.length - 1) / 2 }}>
+                    <Card card={c} mine {...cardProps(c)} onClick={(e) => tap('hand')(c, e)} />
+                  </div>
+                ))}
               </div>
             </div>
           </>

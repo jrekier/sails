@@ -1213,4 +1213,19 @@ button.primary:hover:not(:disabled) { background: #a32222; border-color: #d0553f
   background: var(--mat); border: 1px solid var(--mat-edge); border-radius: 10px; box-shadow: var(--mat-shadow); }
 .city-piles .slot { margin: 0; }
 .city-line > .slot .slot-label { color: inherit; text-shadow: none; }
+/* ── The hand: a real fan along the bottom edge, about half of each card showing; hover raises it. ── */
+.hand-fan { transform: translateY(46%); padding: 0 28px; align-items: flex-end; transition: transform .2s; }
+.hand-fan:hover, .hand-fan:has(.selectable) { transform: translateY(6%); }
+.fan-card { position: relative; margin: 0 calc(var(--cw) * -0.16); transform-origin: 50% 400%;
+  transform: rotate(calc(var(--i) * 3.5deg)); transition: transform .15s; }
+.fan-card:hover { z-index: 5; }
+.hand-fan .card-slot { margin: 0; }
+.hand-fan .card-slot:hover { transform: none; }
+.fan-card:hover .card-slot { transform: translateY(-16px) scale(1.06); }
+.hand-fan .card { box-shadow: 0 -2px 14px rgba(0,0,0,.5); }
+
+/* ── The table, top to bottom: their Home, the City taking the free height, your Home right above the fan. ── */
+.felt { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; padding-bottom: calc(var(--ch) * 0.56 + 14px); }
+.city-wrap { display: flex; min-height: 0; }
+.city-wrap > .city-line { flex: 1; }
 /* ═════ end of RULEBOOK THEME ═════ */
