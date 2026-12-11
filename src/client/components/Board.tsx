@@ -319,12 +319,14 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
 
         <section className="city-line">
           {/* City Under Siege: your City Deck is set aside (card effects still use it); Siege cards arrive at Dawn instead. */}
-          <Slot label={game.siege ? 'City Deck (set aside: Siege cards arrive at Dawn instead)' : 'City Deck'} short={game.siege ? 'City (aside)' : undefined} count={game.cityDeck.length} back />
+          <div className="city-piles">
+            <Slot label={game.siege ? 'City Deck (set aside: Siege cards arrive at Dawn instead)' : 'City Deck'} short={game.siege ? 'City (aside)' : undefined} count={game.cityDeck.length} back />
+            <Slot label="City Discard" count={game.cityDiscard.length} top={game.cityDiscard[game.cityDiscard.length - 1]}
+              onClick={() => setPile({ title: 'City discard', cards: game.cityDiscard })} />
+          </div>
           {game.locations.map((loc) => (
             <LocationMat key={loc.id} loc={loc} game={game} me={me} opp={opp} tap={tap} cardProps={cardProps} send={send} dnd={dnd} />
           ))}
-          <Slot label="City Discard" count={game.cityDiscard.length} top={game.cityDiscard[game.cityDiscard.length - 1]}
-            onClick={() => setPile({ title: 'City discard', cards: game.cityDiscard })} />
         </section>
         </div>
 
@@ -387,7 +389,7 @@ function Sidebar({ game, me, opp, send, onLeave, onLog, seats, onSwitchSeat, onF
 }) {
   return (
     <nav className="sidebar">
-      <div className="brand">Five Sails <small>Online</small></div>
+      <div className="brand"><img src="/icons/color/city.png" alt="" />City of<br />Five Sails</div>
       {opp && <Plaque p={opp} game={game} mine={false} send={send} />}
       <div className="tracker">
         <div className="days">
@@ -427,14 +429,16 @@ function Plaque({ p, game, mine, send }: { p: PlayerView; game: GameView; mine: 
     .filter((c) => c.controller === p.id && c.stats && !c.def?.keywords?.includes('Brute')).length;
   return (
     <div className={`plaque ${mine ? 'me' : 'opp'}`} data-tut={mine ? 'ui:plaque-me' : 'ui:plaque-opp'}>
-      <div className="plaque-name">
-        <span className={`dot ${p.connected ? 'on' : ''}`} />
-        {p.name}
+      <div className="plaque-head">
+        <Medal faction={game.siege?.raiders === p.id ? 'City' : leader?.def?.faction} />
+        <div className="plaque-id">
+          <div className="plaque-name"><span className={`dot ${p.connected ? 'on' : ''}`} />{p.name}</div>
+          {game.siege?.raiders === p.id
+            ? <div className="plaque-faction">City Under Siege · {game.siege.label}</div>
+            : leader?.def && <div className="plaque-faction">{leader.def.faction} · {leader.def.name}</div>}
+        </div>
         {game.firstPlayer === p.id && <span className="fp-token" title="First Player"><Icon name="initiative" title={false} /></span>}
       </div>
-      {game.siege?.raiders === p.id
-        ? <div className="plaque-faction"><Medal faction="City" />City Under Siege · {game.siege.label}</div>
-        : leader?.def && <div className="plaque-faction"><Medal faction={leader.def.faction} />{leader.def.faction} · {leader.def.name}</div>}
       <div className="counters">
         <div className="counter renown" title="Renown (7 wins)">
           <span className="coin">★</span><b>{p.renown}</b>
@@ -443,7 +447,7 @@ function Plaque({ p, game, mine, send }: { p: PlayerView; game: GameView; mine: 
             <button onClick={() => send({ type: 'renown', delta: -1 })}>−</button>
           </span>}
         </div>
-        {game.siege?.raiders !== p.id && <div className="counter" title="Cards in hand"><span className="ico">🂠</span><b>{p.zones.hand.length}</b></div>}
+        {game.siege?.raiders !== p.id && <div className="counter" title="Cards in hand"><span className="ico"><span className="hand-ico" /></span><b>{p.zones.hand.length}</b></div>}
         <div className="counter" title="Crew (Leader counts, Brutes don't)"><span className="ico"><Icon name="crew" title={false} /></span><b>{crew}{leader?.def?.crewCap !== undefined ? `/${leader.def.crewCap}` : ''}</b></div>
       </div>
     </div>
