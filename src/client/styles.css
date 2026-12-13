@@ -315,7 +315,7 @@ input, select { font: inherit; background: rgba(5,12,20,.7); color: var(--text);
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #a3261c; padding: 10px 16px; border-radius: 8px; z-index: 30; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 
 /* ── Narrow screens (phones, small tablets) ───────────────── */
-@media (max-width: 1100px) {
+@media (max-width: 720px), (max-width: 1100px) and (orientation: portrait), (max-width: 1100px) and (max-height: 520px) {
   :root { --ch: clamp(78px, 11vh, 120px); }
   .table-root { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100vh; overflow: visible; }
   .sidebar { flex-direction: row; flex-wrap: wrap; align-items: stretch; border-right: none; border-bottom: 1px solid rgba(209,169,84,.25); }
@@ -450,7 +450,7 @@ button.danger { border-color: #a3261c; color: #ffb3a6; }
 .loc-caption .loc-name { font-size: 17px; }
 .loc-renown-adj { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--brass); }
 .loc-renown-adj button { padding: 0 6px; font-size: 11px; line-height: 16px; background: rgba(0,0,0,.35); border-color: rgba(209,169,84,.3); }
-@media (max-width: 1100px) {
+@media (max-width: 720px), (max-width: 1100px) and (orientation: portrait), (max-width: 1100px) and (max-height: 520px) {
   .location { --lh: calc(var(--ch) * 0.95); }
   .loc-caption .loc-name { font-size: 14px; }
 }
@@ -532,7 +532,7 @@ button.danger { border-color: #a3261c; color: #ffb3a6; }
 .resolve-btn { grid-column: 1 / -1; }
 .show-arena { margin-left: 6px; padding: 0 8px; font-size: 11px; line-height: 18px; font-family: Inter, sans-serif; }
 
-@media (max-width: 1100px) {
+@media (max-width: 720px), (max-width: 1100px) and (orientation: portrait), (max-width: 1100px) and (max-height: 520px) {
   .arena-body { grid-template-columns: 1fr 1fr; }
   .arena-center { grid-column: 1 / -1; grid-row: 2; padding-top: 0; }
   .duelist-big .portrait { --ch: 130px; }
@@ -591,7 +591,7 @@ button.danger { border-color: #a3261c; color: #ffb3a6; }
 /* City Under Siege (solo mode) in the lobby: a red-trimmed panel, like the Raiders' flags. */
 .panel.siege-panel { border-color: #8e2a22; background: linear-gradient(rgba(62,22,18,.92), rgba(30,16,13,.92)); }
 .panel.siege-panel p { margin: 4px 0 0; font-size: 13px; }
-@media (max-width: 1100px) {
+@media (max-width: 720px), (max-width: 1100px) and (orientation: portrait), (max-width: 1100px) and (max-height: 520px) {
   .coach { pointer-events: auto; margin: 0 0 4px; max-height: 34vh; border-radius: 12px; }
   .right-col.with-coach .phase-panel { max-height: 30vh; }
   .panel.learn { grid-template-columns: 1fr; }
@@ -668,7 +668,7 @@ body { font-size: 15px; }
 .phase-sub { font-size: 17px; }
 .preview { width: 290px; }
 
-@media (max-width: 1100px) {
+@media (max-width: 720px), (max-width: 1100px) and (orientation: portrait), (max-width: 1100px) and (max-height: 520px) {
   /* Phones and tablets keep their old card size for now: this tweak is for laptops and monitors. */
   :root { --ch: clamp(78px, 11vh, 120px); --sch: calc(var(--ch) * 0.78); }
   .table-root { grid-template-columns: 1fr; }
@@ -1238,3 +1238,114 @@ button.primary:hover:not(:disabled) { background: #a32222; border-color: #d0553f
 /* The City keeps its own height (capped by its contents) and sits centred in the free space. */
 .city-wrap > .city-line { flex: 1; align-self: center; align-items: stretch; }
 /* ═════ end of RULEBOOK THEME ═════ */
+
+/* ═════════════════════════════════════════════════════════════
+   TABLET LAYOUT (Dec 2026). Tablets used to get either the desktop
+   table squeezed between two wide side columns (landscape), or the
+   phone's chips stretched to 800 px (portrait). Now both orientations
+   show the real table with real cards:
+   - landscape (721–1279 wide): the desktop table with slim side columns;
+   - portrait (721–1100 wide): a top bar (players + Day), the table,
+     your hand peeking at its bottom edge, and a dock under it with
+     the guide and the question side by side.
+   phone.ts no longer sends upright tablets to the phone layout.
+   Heights use dvh: on an iPad, Safari's toolbars make 100vh taller
+   than what you see, which pushed the bottom of the table off screen.
+   ═════════════════════════════════════════════════════════════ */
+
+/* Not on phones (they have their own). The guide's button / "Your move" line stays visible when its text is long (it scrolls above it). */
+.table-root:not(.phone) .coach > .coach-next { position: sticky; bottom: 0; }
+.table-root:not(.phone) .coach > .coach-status { position: sticky; bottom: -10px; margin: 0 -12px -10px; padding: 6px 12px 8px;
+  background: #e4d5b0; border-top: 1px solid rgba(107,74,20,.2); }
+
+/* ── Tablet, landscape ── */
+@media (min-width: 721px) and (max-width: 1279px) and (min-height: 521px) and (orientation: landscape) {
+  /* Cards follow the height, but never so big that three locations don't fit across. */
+  :root { --ch: clamp(84px, min(14.5dvh, 9.6vw), 150px); }
+  .table-root:not(.phone) { grid-template-columns: 156px 1fr 276px; height: 100dvh; }
+  .hand-dock, .drawer { left: 156px; right: 276px; }
+  .drawer { max-width: calc(100vw - 452px); }
+  .sidebar { padding: 10px 8px; gap: 10px; }
+  .brand { font-size: 16px; gap: 7px; }
+  .brand img { width: 30px; height: 30px; }
+  .plaque { padding: 8px; gap: 8px; }
+  .plaque-head { gap: 6px; }
+  .plaque-head .medal { width: 24px; height: 24px; }
+  .plaque-name { font-size: 14px; }
+  .plaque-faction { font-size: 10px; }
+  .counter, .counter b, .counter.renown b { font-size: 14px; }
+  .counter .ico .icon { width: 15px; height: 15px; }
+  .tracker { padding: 10px 0; gap: 6px; }
+  .phases { padding: 0 8px; }
+  .turn-chip { margin: 0 8px; }
+  .sidebar .side-buttons button { padding: 6px 4px; font-size: 11.5px; white-space: nowrap; }
+  .coach { max-height: 52dvh; }
+  .coach .rules { font-size: 13px; }
+  .phase-panel { margin: 8px; padding: 10px 12px; }
+  /* The Approach Deck in two rows (characters, then schemes) rather than a row that runs off the edge. */
+  .drawer-cards { display: grid; grid-template-columns: repeat(5, auto); justify-content: center; overflow: visible; }
+}
+
+/* ── Tablet, portrait ── */
+@media (min-width: 721px) and (max-width: 1100px) and (orientation: portrait) {
+  :root { --ch: clamp(80px, min(9.4dvh, 12vw), 150px); --sch: calc(var(--ch) * 0.88); }
+  .table-root:not(.phone) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100dvh; min-height: 0; overflow: hidden; }
+
+  /* Top bar: their plaque, the Day, your plaque, the buttons. */
+  .sidebar { grid-row: 1; flex-direction: row; flex-wrap: nowrap; align-items: stretch; gap: 8px; padding: 8px 10px;
+    border-bottom: 1px solid rgba(209,169,84,.25); }
+  .brand { display: none; }
+  .sidebar .plaque { flex: 1 1 0; min-width: 0; padding: 7px 10px; gap: 6px; order: 0; }
+  .plaque-head .medal { width: 26px; height: 26px; }
+  .plaque-name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plaque-faction { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .counter, .counter b, .counter.renown b { font-size: 14px; }
+  .counter .ico .icon { width: 15px; height: 15px; }
+  .sidebar .tracker { flex: none; order: 0; width: 168px; margin: 0; padding: 6px 0; gap: 4px; display: grid; align-content: center; }
+  .tracker .days span { width: 20px; height: 20px; font-size: 11px; }
+  .tracker-label { display: none; }
+  .tracker .phases { display: block; padding: 0 8px; }
+  .tracker .phases li { display: none; }
+  .tracker .phases li.now { display: block; font-size: 14px; padding: 2px 0; }
+  .tracker .turn-chip { margin: 0 8px; padding: 2px 6px; font-size: 11px; }
+  .sidebar .side-buttons { order: 0; flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .sidebar .side-buttons:empty { display: none; }
+  .sidebar .side-buttons button { flex: none; padding: 4px 10px; font-size: 12px; }
+  .log-toggle { display: inline-block; }
+  .sidebar > .seat-switch, .sidebar > .watch-chip, .sidebar > .watchers { flex: none; align-self: center; margin: 0; max-width: 120px; }
+
+  /* The table: their Home, the City taking the free height, your Home, your hand. */
+  .felt { grid-row: 2; overflow-x: hidden; overflow-y: auto; min-height: 0; padding: 6px 10px 0;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 6px; }
+  .mat { flex-wrap: nowrap; }
+  .mat .home-area { order: 0; flex: 1 1 auto; }
+  .city-line { flex-wrap: nowrap; }
+  .city-line > .slot { order: 0; }
+  .location { flex: 1 1 0; }
+  .loc-caption .loc-name { font-size: 16px; }
+
+  /* The hand: the top of each card peeks out under your Home; it rises when the question asks for one.
+     The clip-path cuts only the bottom edge, so a raised card can overlap your Home. */
+  .hand-dock { position: sticky; bottom: 0; left: auto; right: auto; margin: 0 -10px; clip-path: inset(-100vh -100vw 0 -100vw);
+    height: calc(var(--ch) * 0.5 + 8px); pointer-events: none; }
+  .hand-label { display: none; }
+  .hand-fan { transform: none; overflow: visible; justify-content: center; padding: 8px 28px 0; }
+  .hand-fan:hover, .hand-fan:has(.selectable) { transform: translateY(calc(var(--ch) * -0.5)); }
+  .hand-fan .card-slot { margin: 0; }
+
+  /* The Approach Deck opens over the bottom of the table: all ten cards fit in one row. */
+  .drawer { position: absolute; left: 10px; right: 10px; bottom: calc(var(--ch) * 0.5 + 14px); width: auto; max-width: none; margin: 0; }
+  .drawer-cards { justify-content: safe center; }
+
+  /* The dock: the guide and the question, side by side. The log opens from the Log button. */
+  .right-col { grid-row: 3; position: relative; inset: auto; z-index: 9; pointer-events: auto; display: grid;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: 8px; padding: 8px 10px;
+    background: rgba(16,18,22,.92); border-top: 1px solid rgba(209,169,84,.35); }
+  .right-col.with-coach { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto; }
+  .right-col .coach, .right-col .phase-panel { margin: 0; max-height: 34dvh; overflow-y: auto; border-radius: 10px; }
+  .right-col .coach { align-content: start; }
+  .right-col:not(.with-coach) .phase-panel { max-height: 30dvh; }
+  .right-col .phase-panel:empty { display: none; }
+}
+/* ═════ end of TABLET LAYOUT ═════ */

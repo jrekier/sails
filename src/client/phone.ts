@@ -8,13 +8,15 @@
 // `PhoneTable`): every card becomes a "chip" (a small art thumbnail, the
 // name, and the numbers that matter), and tapping a chip opens the full card.
 //
-// Phone = narrow (portrait), a tablet held upright (portrait, up to 1100 wide),
-// or short with a touch screen (landscape phone). A narrow desktop window counts
-// too: it has the same problem.
+// Phone = narrow (up to 720 wide), or short with a touch screen (landscape
+// phone). A narrow desktop window counts too: it has the same problem.
+// Tablets are NOT phones (Dec 2026): an iPad has room for real cards, so it gets
+// the real table, rearranged by the TABLET LAYOUT block in styles.css (slim side
+// columns in landscape; a top bar and a bottom dock when held upright).
 // ─────────────────────────────────────────────────────────────
 import { createContext, useContext, useEffect, useState } from 'react';
 
-const QUERY = '(max-width: 720px), (max-width: 1100px) and (orientation: portrait), (max-height: 520px) and (pointer: coarse)';
+const QUERY = '(max-width: 720px), (max-height: 520px) and (pointer: coarse)';
 
 /** True while the screen is phone-sized; follows rotation and window resizes. */
 export function usePhone(): boolean {

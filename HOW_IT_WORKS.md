@@ -172,14 +172,14 @@ The board follows the official Learn to Play layout, styled after Jigoku's onlin
 - **Pile captions** are short ("Faction", "Approach", "Locker"); hover a pile for its full name.
 - **Choices about cards that aren't on the table** (searching your deck, "draw two of these and sink the rest", a gamble, a long list of options) open in an **overlay** over the table, with the cards at full size. "👁 Show table" tucks it away into a small bar at the top so you can study the board, then click the bar to come back.
 - **Duels** open an **arena** over the City, in the City's own place and size (`.city-wrap`), so the rest of the table doesn't move and your mat stays on screen: the two duelists face to face as large cards, threat shown as red tokens piled on each (also on their card at the location), stats, wounds and gamble pips (used / Finesse), and under each the cards they've played this duel (gambled ones marked). In the middle, the last exchange: Riposte ↩, Parry ⛨, Thrust ➹ and the wounds that followed. Minimize it with "–" and bring it back with "Show" in the phase panel. Before a card resolves, its values appear as three **dials** plus a Lethal toggle, for Techniques and Maneuvers. The server records each round in `duel.history`, and the arena (`components/Duel.tsx`) just draws it.
-- Card size follows your window height (`--ch` in `styles.css`). Phones and upright tablets get their own layout: see *Playing on a phone* below.
+- Card size follows your window height (`--ch` in `styles.css`). Phones get their own layout (see *Playing on a phone*), and tablets a rearranged one (see *Playing on a tablet*), both below.
 - **Layout tweak (Dec 2026, trial):** bigger cards (15% of the window height instead of 12.5%), smaller deck/pile slots, no "Home" caption or "uncontrolled" text, the City card dealt beside its location card instead of below it, the manual Renown ± shown only on hover, and the hand tucked down to a strip of card names (hover to raise it). It's all one block at the end of `styles.css`, marked `LAYOUT TWEAK`: delete that block to get the old layout back. Phones and tablets keep the old card size.
 
 ## Playing on a phone
 
 The table above needs roughly 1000 × 650 pixels: three locations side by side, each wide enough for cards you can read. A phone is 390 × 844 held upright, so shrinking that table only made unreadable slivers, with the question panel covering the middle of the City. So phones get **a different table**, built from the same pieces.
 
-**When.** `phone.ts` watches one media query: narrower than 720 px, *or* a tablet held upright (up to 1100 px wide), *or* a short touch screen (a phone on its side). `usePhone()` follows rotation live. Above that, nothing changes: the desktop table is drawn exactly as before.
+**When.** `phone.ts` watches one media query: narrower than 720 px, *or* a short touch screen (a phone on its side). Until Dec 2026 a tablet held upright counted too; now tablets get the real table (*Playing on a tablet*). `usePhone()` follows rotation live. Above that, nothing changes: the desktop table is drawn exactly as before.
 
 **Chips instead of cards.** A card on a phone is a *chip*: a strip of art, the name, and one line of numbers: a character's **current** stats (⚔ ✦ ♛ ♥), a combat card's ↩ ⛨ ➹ and cost, a scheme's Initiative and Panache. Wounds are a red badge, threat a red ◆ counter, attachments hang underneath as tappable tags (+ Croc de Lion). An **engaged** card is dimmed with a ⟳ over its art, instead of turned sideways (a turned chip would need twice the room). Your characters at a location have a teal edge underneath; your opponent's a red edge on top; City cards have none, and sit just under the location.
 
@@ -200,7 +200,7 @@ How every card becomes a chip without changing every component: the Board wraps 
  ═══ the dock, at the bottom of the screen ═══
  the guide (tutorial), the question and its buttons, the Approach drawer, your hand
 ```
-Turned sideways, the dock becomes a column on the right and the table scrolls on the left. Upright tablets get the same layout with bigger chips.
+Turned sideways, the dock becomes a column on the right and the table scrolls on the left.
 
 **Tapping.** A chip is too small to read, so tapping one **always** opens the full card in a sheet (art, text, its actions). When the current question asks for that card (a combat card in a duel, your scheme in Planning, a card shown for a choice), the sheet starts with **Select this card**; you then confirm in the dock as usual. That's one more tap than on a computer, but you always see what you're picking.
 
@@ -209,6 +209,28 @@ Turned sideways, the dock becomes a column on the right and the table scrolls on
 **A notice for phones.** On a real phone (not an upright tablet), the lobby and the table show "Five Sails plays best on a computer or tablet…" with tips (tap a card to read it, turn the phone sideways). ✕ closes it for good in that browser (`phoneNoticeDismissed` in localStorage). It's `components/PhoneNotice.tsx`.
 
 **What a phone can't do:** drag to move (use the card's Move actions) and hover previews (tap instead). Card art comes from Pine Box's image host, like on the desktop.
+
+## Playing on a tablet
+
+A tablet has room for real cards, so it gets the real table, rearranged. It's all CSS: the `TABLET LAYOUT` block at the end of `styles.css`. Board.tsx draws the same table as on a computer.
+
+**Landscape** (721–1279 px wide, e.g. an iPad Air at 1112 × ~750): the desktop table, with slimmer side columns (156 px and 276 px instead of 224 px and 320 px). The City gets about 190 px per location instead of 150. Card size follows the height, but is capped by the width (`min(14.5dvh, 9.6vw)`) so three locations always fit across. The Approach Deck opens in two rows of five instead of a row that runs off the edge.
+
+**Portrait** (721–1100 px wide, e.g. 834 × ~1010):
+```
+ [Odette ★0 🂠6 ⚔2/6] [① ② ③ ④ ⑤ High Drama] [Captain ★0 🂠6 ⚔2/6]  Log · Lobby · End game
+ their Home and piles
+ City Deck │ Docks │ Forums │ Bazaar             ← the City takes the free height
+ your Home and piles
+      ╭hand╮╭hand╮╭hand╮                         ← the top of each card peeks out; it
+ ═══ dock ═══════════════════════════════         rises when the question asks for one
+ the guide (tutorial)   │  the question
+```
+The sidebar becomes the top bar (only the current phase is shown). The right column becomes the dock, with the guide and the question side by side; the log opens from the Log button. The hand is the last row of the table, `position: sticky` at its bottom, cut along its bottom edge only (`clip-path: inset(-100vh -100vw 0 -100vw)`), so a raised card can overlap your Home but never the dock.
+
+**Heights in `dvh`, not `vh`.** On an iPad, Safari's toolbars collapse when you scroll, and `100vh` is the height *without* them: taller than what you see while they're there. A table sized in `vh` lost its bottom edge. `100dvh` is the height you actually see now.
+
+**Same pixels for phones and desktops.** The old `@media (max-width: 1100px)` blocks (written for phones and small tablets) now only apply to phones and narrow upright windows, so a landscape tablet doesn't pick them up. Screenshots of phones before and after are pixel-identical.
 
 ## Real cards: SailsDB
 
@@ -405,6 +427,7 @@ python3 scripts/survey/export_language.py  # → docs/card-language.csv
 
 ## Bugs found while building (and what they teach)
 
+- **A tablet that got the phone layout.** Upright tablets were sent to the phone table, so an iPad showed small chips stretched across 834 px, with the guide, the question and the Approach Deck stacked over half the screen. Turned sideways, it got the desktop table squeezed by its two side columns, with the guide's text cut off. Found by Jeremy on a 2018 iPad Air. Lesson: a phone layout and a desktop layout don't cover the middle; test the sizes in between.
 - **A class name already taken.** The log's chips were first called `.chip`, which is also the phone layout's card chip, so each combat value came out as a stacked little card. Seen only in a screenshot. Lesson: in one global stylesheet, prefix a new component's classes (`lg-…` for the log).
 
 - **A tutorial opponent that never played.** The five-lesson series checked that every lesson *reached its end*, and it did, because the bot's script returned "pass" on every turn it had no line for. The tests were green; the lessons were dull. Jeremy found it in one play. The new test also counts the bot's turns and its passes (6 turns, 1 pass). Lesson: a test checks what you ask it to; "it finishes" isn't "it's good".
