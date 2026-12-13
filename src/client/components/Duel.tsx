@@ -33,7 +33,7 @@ export function DuelArena({ game, onHover, onMinimize }: { game: GameView; onHov
   const nameOf = (u: string | null) => (u ? cards.get(u)?.def?.name ?? '—' : '—');
 
   return (
-    <section className="arena" data-stage={d.stage} data-tut="ui:arena">
+    <section className="arena" data-stage={d.stage} data-tut="ui:arena" data-drop="answer">
       <header className="arena-head">
         <span className="arena-title">⚔ Duel{loc ? <> at {locIcon(loc.name) && <Icon name={locIcon(loc.name)!} />}{loc.name}</> : ''}</span>
         <span className="arena-meta">{d.round > 0 ? `Round ${d.round}` : 'Challenge issued'} · {d.stat}</span>

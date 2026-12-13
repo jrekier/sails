@@ -388,8 +388,6 @@ button.danger { border-color: #a3261c; color: #ffb3a6; }
 .sheet .menu-item { border-color: #3a5a78; }
 
 .card.draggable { cursor: grab; }
-.card.draggable:active { cursor: grabbing; }
-.location[data-drop="over"], .home-area[data-drop="over"] { outline: 2px dashed var(--brass); outline-offset: -4px; box-shadow: 0 0 24px var(--brass-glow); }
 
 /* A touch lighter: thinner frames, quieter slot labels. */
 .mat { box-shadow: inset 0 0 0 4px rgba(0,0,0,.15), 0 6px 18px rgba(0,0,0,.4); outline-color: rgba(209,169,84,.14); }
@@ -1349,3 +1347,31 @@ button.primary:hover:not(:disabled) { background: #a32222; border-color: #d0553f
   .right-col .phase-panel:empty { display: none; }
 }
 /* ═════ end of TABLET LAYOUT ═════ */
+
+/* ═════════════════════════════════════════════════════════════
+   DRAG AND DROP (Dec 2026, drag.tsx): works with a finger as well as a mouse.
+   While a card is dragged, every place it may go is outlined (data-dropok)
+   and the one under the pointer lights up (data-dropover); a ghost copy of
+   the card follows the pointer, with what the drop will do written under it.
+   ═════════════════════════════════════════════════════════════ */
+/* touch-action: none lets a finger drag the card instead of scrolling the page;
+   no text selection or iOS "save image" callout on a long press. */
+.card.draggable { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.dragging, body.dragging * { cursor: grabbing !important; }
+body.dragging .preview { display: none; }
+[data-dragging] { opacity: .35; }
+[data-dropok]:not(.card-slot) { outline: 2px dashed rgba(242,199,92,.65); outline-offset: -3px; border-radius: 12px; }
+/* "Anywhere on the table" is too big to outline: just a faint wash. */
+.felt[data-dropok] { outline: none; background-color: rgba(242,199,92,.04); }
+[data-dropover]:not(.card-slot) { outline: 3px solid #f2c75c; outline-offset: -3px; background-color: rgba(242,199,92,.12); box-shadow: 0 0 24px rgba(242,199,92,.35); }
+.felt[data-dropover] { outline: 3px solid rgba(242,199,92,.5); outline-offset: -6px; }
+.card-slot[data-dropok] { filter: drop-shadow(0 0 5px rgba(242,199,92,.95)); }
+.card-slot[data-dropover] { filter: drop-shadow(0 0 14px #f2c75c) brightness(1.12); transform: scale(1.06); z-index: 7; }
+.drag-ghost { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; will-change: transform; }
+.drag-card { transform: translate(-50%, -62%) rotate(-4deg) scale(1.08); filter: drop-shadow(0 14px 22px rgba(0,0,0,.6)); }
+.drag-card .card { cursor: grabbing; }
+.drag-label { position: absolute; left: 0; top: calc(var(--ch) * 0.48); transform: translateX(-50%); white-space: nowrap;
+  padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: rgba(16,18,22,.92); color: var(--muted); border: 1px solid rgba(209,169,84,.35); box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.drag-label.ok { color: var(--ink); background: linear-gradient(#f4dc95, #dbb45e); border-color: #f0d18a; }
+/* ═════ end of DRAG AND DROP ═════ */

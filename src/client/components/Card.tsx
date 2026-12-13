@@ -1,7 +1,7 @@
 // A single card. With art: the card image. Without (placeholder cards,
 // or the image fails to load): a text version with name and stats.
 // If `card.def` is missing, the server hid it from us: we draw the back.
-import { useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import type { CardDef, CardView } from '../../shared/types.ts';
 import { useChips } from '../phone.ts';
 import { Cost, Icon, StatVal, iconizeHtml } from '../icons.tsx';
@@ -12,7 +12,8 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 type CardProps = {
-  card: CardView; onClick?: (e: MouseEvent) => void; onHover?: (c: CardView | null) => void; draggable?: boolean;
+  card: CardView; onClick?: (e: MouseEvent) => void; onHover?: (c: CardView | null) => void;
+  draggable?: boolean; onGrab?: (c: CardView, e: PointerEvent) => void; // drag.tsx: press on a card that can be dragged somewhere
   mine?: boolean; small?: boolean; selectable?: boolean; picked?: boolean; active?: boolean;
   threat?: number; // duel threat on this character
   onTapAttachment?: (a: CardView, e: MouseEvent) => void;                      // click an attachment peeking out
@@ -26,14 +27,13 @@ export function Card(props: CardProps) {
   return chips && !props.full ? <Chip {...props} /> : <FullCard {...props} />;
 }
 
-function FullCard({ card, onClick, onHover, draggable, mine, small, selectable, picked, active, threat, onTapAttachment, attachmentProps }: CardProps) {
+function FullCard({ card, onClick, onHover, draggable, onGrab, mine, small, selectable, picked, active, threat, onTapAttachment, attachmentProps }: CardProps) {
   const d = card.def;
   const [broken, setBroken] = useState(false);
   const showArt = d?.image && !broken;
   const classes = ['card', small && 'small', card.engaged && 'engaged', !d && 'back', showArt && 'art',
     card.faceDown && d && 'facedown-known', d?.type, mine === false && 'theirs',
     selectable && 'selectable', picked && 'picked', active && 'dueling', draggable && 'draggable'].filter(Boolean).join(' ');
-  const onDragStart = (e: DragEvent) => { e.dataTransfer.setData('text/card', card.uuid); e.dataTransfer.effectAllowed = 'move'; onHover?.(null); };
 
   const atts = card.attachments ?? [];
   return (
@@ -44,7 +44,7 @@ function FullCard({ card, onClick, onHover, draggable, mine, small, selectable, 
           like on the table. Each one is its own card: hover it for the close-up, click for its menu. */}
       {atts.map((a, i) => <Attachment key={a.uuid} a={a} i={atts.length - 1 - i} small={small} onHover={onHover}
         onClick={onTapAttachment ? (e) => { e.stopPropagation(); onTapAttachment(a, e); } : undefined} {...attachmentProps?.(a)} />)}
-      <button className={classes} onClick={onClick} draggable={draggable} onDragStart={draggable ? onDragStart : undefined}>
+      <button className={classes} onClick={onClick} onPointerDown={draggable && onGrab ? (e) => onGrab(card, e) : undefined}>
         {!d ? <span className="back-mark compass" />
           : showArt ? <img src={d.image} alt={d.name} loading="lazy" draggable={false} onError={() => setBroken(true)} />
           : <TextFace d={d} />}

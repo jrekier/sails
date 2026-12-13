@@ -162,7 +162,8 @@ The board follows the official Learn to Play layout, styled after Jigoku's onlin
 - **Sidebar**: a plaque per player (Renown, cards in hand, Crew vs Crew Cap, the ⚓ First Player token), plus the Day 1–5 and phase tracker.
 - **Phase panel** (top right): whatever the server is asking you, your action prompt, or the duel scoreboard. Chat and the log are below it.
 - **Hand**: fanned at the bottom; hover to lift it. The **Approach Deck** opens as a drawer when you tap its slot, and opens by itself during Planning.
-- **With a mouse**: hovering any card shows it large in a fixed spot on the left, with its current stats, wounds and attachments. Clicking a card opens a small menu next to it, with only the legal actions; manual tools are folded under "More". Drag one of your characters onto a location (or back Home) to Move it; only legal moves are accepted. Escape closes menus.
+- **With a mouse**: hovering any card shows it large in a fixed spot on the left, with its current stats, wounds and attachments. Clicking a card opens a small menu next to it, with only the legal actions; manual tools are folded under "More". Escape closes menus.
+- **Dragging** (mouse or finger, see *Drag and drop* below): drag a card where you want it to go, and the game does the matching action.
 - **On touch screens** (no hover), tapping a card opens a full sheet with the art and text instead.
 - **Attachments** are tucked behind their character with their top strip peeking out above it, like on a real table. Hover one for the close-up, click it for its own menu (its Actions, manual tools). Home and each side of a location always keep one thin strip of room on top for them, so attaching a card never makes a row taller. A character with several attachments squeezes them all into that same strip, each a little higher and to the left; hovering one lifts it clear so its name shows. (CSS: `--peek` is the strip, `--step` = `--peek` / number of attachments.)
 - **Crowded locations**: when a player's characters at a location don't fit side by side, they overlap like a fanned hand (just enough to fit, never more than 60% of a card), and the one under the mouse comes to the front. The row never scrolls. How: the row is a CSS *size container*, so `100cqi` is its width; `LocationMat` sets `--n` (cards) and `--units` (card widths, an engaged card counting 1.4); the gap between cards is (row width − cards' width) / (n − 1), capped at 6px. Look for "Crowded rows" in `styles.css`.
@@ -231,6 +232,29 @@ The sidebar becomes the top bar (only the current phase is shown). The right col
 **Heights in `dvh`, not `vh`.** On an iPad, Safari's toolbars collapse when you scroll, and `100vh` is the height *without* them: taller than what you see while they're there. A table sized in `vh` lost its bottom edge. `100dvh` is the height you actually see now.
 
 **Same pixels for phones and desktops.** The old `@media (max-width: 1100px)` blocks (written for phones and small tablets) now only apply to phones and narrow upright windows, so a landscape tablet doesn't pick them up. Screenshots of phones before and after are pixel-identical.
+
+## Drag and drop
+
+Every main action can be done by dragging a card, with a mouse or a finger. Tapping a card and choosing from its menu still works as before.
+
+| Drag… | …onto | does |
+|---|---|---|
+| your character | another location, or your Home | Move |
+| your character | the location card it stands at | Claim |
+| your character | an opposing character | Challenge |
+| an attachment (hand or City) | a character | Equip |
+| a City Mercenary | your side of its location | Recruit |
+| a Brute from your hand | your Home | bring it into play |
+| a Risk from your hand | anywhere on the table | play it (several Actions: its menu opens) |
+| the card a question asks for (a duel's combat card…) | the duel arena, the question or the table | answer with it |
+
+While you drag, every place the card may go is outlined, the one under your finger lights up, and a label under the card says what the drop will do ("Challenge Jean Urbain (Combat 3 vs 4)"). Drop it anywhere else, or back on your hand, and nothing happens.
+
+**Why not the browser's own drag and drop?** `draggable="true"` and the `dragstart`/`drop` events only work with a mouse: on an iPad nothing happens. `drag.tsx` builds it from *pointer events*, which a mouse, a finger and a pen all send. A press becomes a drag once it has moved 8 px; a shorter press stays a tap. A card that can be dragged has `touch-action: none`, so a finger drags it instead of scrolling the page.
+
+**Dragging can't do anything a tap can't.** For the card you pick up, the Board builds a *drop plan* (`planFor` in Board.tsx) from the actions the server lists as legal right now, plus the current question: key → what to do. The page marks its places with `data-drop` keys (`loc:docks`, `claim:docks`, `side:docks`, `home`, `answer`, `table`, `hand`) and cards are found by `data-uuid`. On a drop, `document.elementsFromPoint` lists everything under the finger, topmost first, and the first key that's in the plan wins. The server then checks the action like any other. The tutorial's limits work the same way: a drop the step doesn't allow simply isn't in the plan.
+
+Phones keep tap-to-open: a chip is too small to aim with.
 
 ## Real cards: SailsDB
 

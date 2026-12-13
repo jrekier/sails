@@ -19,11 +19,12 @@
 //  • Otherwise tapping a card opens its menu: the RULES actions the
 //    server allows (game.actions), then manual tools.
 // ─────────────────────────────────────────────────────────────
-import { createContext, useContext, useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { Card, Preview, RulesText, Stats } from './Card.tsx';
 import { DuelArena } from './Duel.tsx';
 import { Coach } from './Coach.tsx';
 import { PhoneMode, usePhone } from '../phone.ts';
+import { useDrag, type Drop, type DropPlan } from '../drag.tsx';
 import { PhoneNotice } from './PhoneNotice.tsx';
 import { Log } from './Log.tsx';
 import { Icon, Medal, StatVal, locIcon } from '../icons.tsx';
@@ -38,11 +39,10 @@ type Where = 'hand' | 'approach' | 'inPlay' | 'pile' | 'city';
 interface Selected { card: CardView; where: Where; x: number; y: number; reveal?: boolean }
 type Tap = (w: Where) => (c: CardView, e?: MouseEvent) => void;
 type CardProps = (c: CardView) => {
-  selectable: boolean; picked: boolean; active: boolean; onHover: (c: CardView | null) => void; draggable: boolean; threat?: number;
+  selectable: boolean; picked: boolean; active: boolean; onHover: (c: CardView | null) => void; threat?: number;
+  draggable: boolean; onGrab: (c: CardView, e: PointerEvent) => void;
   onTapAttachment: (a: CardView, e: MouseEvent) => void; attachmentProps: (a: CardView) => { selectable: boolean; picked: boolean };
 };
-/** Drop-target props for a place you can drag a character to. */
-type Dnd = (to: LocationId | 'home') => { onDragOver: (e: DragEvent) => void; onDragLeave: () => void; onDrop: (e: DragEvent) => void; 'data-drop'?: string };
 
 // Mouse users get hover previews and small popover menus; touch screens get full sheets.
 const canHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -101,7 +101,6 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
   const [approachOpen, setApproachOpen] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
   const [hover, setHover] = useState<CardView | null>(null);
-  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [arenaHidden, setArenaHidden] = useState(false);
   // Phone layout (phone.ts): chips instead of cards, the City in three columns, a dock at the bottom.
   const phone = usePhone();
@@ -158,25 +157,50 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
     setHover(null);
     setSelected({ card, where, x: e?.clientX ?? 0, y: e?.clientY ?? 0 });
   };
-  /** Legal Move actions for a card: dragging is just a shortcut to these. */
-  const movesFor = (uuid: string) => game.actions.filter((a) => a.action.kind === 'move' && a.action.performer === uuid && !a.disabled);
+  // ── Dragging (drag.tsx): a card can be dragged wherever one of its legal actions points. ──
+  const locOf = (uuid: string) => game.locations.find((l) => l.cards.some((c) => c.uuid === uuid))?.id;
+  const inHand = (uuid: string) => !!me?.zones.hand.some((c) => c.uuid === uuid);
+  /** Where this card may be dropped, and what each place does. Built only from what the server allows now. */
+  const planFor = (card: CardView): DropPlan => {
+    const plan: DropPlan = new Map();
+    if (game.you === null || phone) return plan;
+    const uuid = card.uuid;
+    const add = (key: string | undefined, d: Drop) => { if (key) plan.set(key, [...(plan.get(key) ?? []), d]); };
+    for (const a of game.actions) {
+      if (a.disabled) continue;
+      const x = a.action;
+      const d = { label: a.label, run: () => send({ type: 'act', action: x }) };
+      switch (x.kind) {
+        case 'move': if (x.performer === uuid) add(x.to === 'home' ? 'home' : `loc:${x.to}`, d); break;
+        case 'claim': if (x.performer === uuid) add(locOf(uuid) && `claim:${locOf(uuid)}`, d); break;      // onto the location card
+        case 'challenge': if (x.performer === uuid) add(`card:${x.target}`, d); break;                       // onto their character
+        case 'equip': if (x.target === uuid) add(`card:${x.performer}`, d); break;                           // the attachment onto its host
+        case 'recruit': if (x.target === uuid) add(locOf(uuid) && `side:${locOf(uuid)}`, d); break;         // the Mercenary onto your side
+        case 'playBrute': if (x.target === uuid) add('home', d); break;
+        case 'playRisk': case 'useAbility': if (x.target === uuid && inHand(uuid)) add('table', d); break;  // a Risk onto the table
+      }
+    }
+    // A question that wants one card from your hand (a duel's combat card…): drop it on the arena, the question or the table.
+    const q = game.prompt;
+    const primary = q?.buttons.find((b) => b.primary && !b.disabled);
+    if (q?.select && q.select.max === 1 && q.select.uuids.includes(uuid) && inHand(uuid) && primary) {
+      const d = { label: primary.label, run: () => send({ type: 'respond', promptId: q.id, choice: primary.id, uuids: [uuid] }) };
+      add('answer', d); add('table', d);
+    }
+    return plan;
+  };
+  const { grab, ghost } = useDrag({
+    planFor,
+    onStart: () => { setHover(null); setSelected(null); },
+    // Two things to do at the same place (a Risk with two Actions): open the card's menu there.
+    onChoose: (card, x, y) => setSelected({ card, where: inHand(card.uuid) ? 'hand' : card.controller === null ? 'city' : 'inPlay', x, y }),
+  });
   const cardProps: CardProps = (c) => ({
     selectable: selectable.has(c.uuid), picked: picks.includes(c.uuid), active: game.duel?.active === c.uuid,
-    onHover: canHover ? setHover : () => {}, draggable: canHover && movesFor(c.uuid).length > 0,
+    onHover: canHover ? setHover : () => {}, draggable: planFor(c).size > 0, onGrab: grab,
     threat: game.duel && c.uuid in game.duel.pools ? game.duel.pools[c.uuid] : undefined,
     onTapAttachment: (a, e) => tap('inPlay')(a, e),
     attachmentProps: (a) => ({ selectable: selectable.has(a.uuid), picked: picks.includes(a.uuid) }),
-  });
-  const dnd: Dnd = (to) => ({
-    'data-drop': dropTarget === to ? 'over' : undefined,
-    onDragOver: (e) => { e.preventDefault(); if (dropTarget !== to) setDropTarget(to); },
-    onDragLeave: () => setDropTarget(null),
-    onDrop: (e) => {
-      e.preventDefault(); setDropTarget(null);
-      const uuid = e.dataTransfer.getData('text/card');
-      const move = movesFor(uuid).find((a) => a.action.kind === 'move' && a.action.to === to);
-      if (move) send({ type: 'act', action: move.action });
-    },
   });
 
   if (!me) return <div className="lobby"><p>Loading…</p></div>;
@@ -306,9 +330,9 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
         onFlip={game.you === null && opp ? () => setPov(opp.id) : null}
         seats={seats} onSwitchSeat={onSwitchSeat} />
 
-      <main className="felt">
+      <main className="felt" data-drop="table">
         {opp ? (
-          <Mat p={opp} game={game} mine={false} tap={tap} cardProps={cardProps} onPile={setPile} dnd={dnd} />
+          <Mat p={opp} game={game} mine={false} tap={tap} cardProps={cardProps} onPile={setPile} />
         ) : (
           <div className="mat empty-mat">Waiting for an opponent to join…<small>Table {game.id}</small></div>
         )}
@@ -325,12 +349,12 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
               onClick={() => setPile({ title: 'City discard', cards: game.cityDiscard })} />
           </div>
           {game.locations.map((loc) => (
-            <LocationMat key={loc.id} loc={loc} game={game} me={me} opp={opp} tap={tap} cardProps={cardProps} send={send} dnd={dnd} />
+            <LocationMat key={loc.id} loc={loc} game={game} me={me} opp={opp} tap={tap} cardProps={cardProps} send={send} />
           ))}
         </section>
         </div>
 
-        <Mat p={me} game={game} mine={game.you === me.id} tap={tap} cardProps={cardProps} onPile={setPile} dnd={dnd}
+        <Mat p={me} game={game} mine={game.you === me.id} tap={tap} cardProps={cardProps} onPile={setPile}
           onApproach={() => setApproachOpen((v) => !v)} />
 
         {isChoice && p && (choiceHidden ? (
@@ -353,7 +377,7 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
                 </div>
               </div>
             )}
-            <div className="hand-dock" data-tut="ui:hand">
+            <div className="hand-dock" data-tut="ui:hand" data-drop="hand">
               <div className="hand-label">Hand ({me.zones.hand.length})</div>
               <div className="hand-fan">
                 {/* --i: each card's place from the middle of the fan (styles.css turns it into an arc). */}
@@ -380,6 +404,8 @@ function BoardInner({ game, send, onLeave, seats, onSwitchSeat, onSpectatorChat 
       {pileSheet}
 
       {hover?.def && <Preview card={hover} />}
+
+      {ghost}
 
       {cardMenu}
     </div>
@@ -461,8 +487,8 @@ function Plaque({ p, game, mine, send }: { p: PlayerView; game: GameView; mine: 
 
 // ── Player mat ────────────────────────────────────────────────
 
-function Mat({ p, game, mine, tap, cardProps, onPile, onApproach, dnd }: {
-  p: PlayerView; game: GameView; mine: boolean; tap: Tap; cardProps: CardProps; dnd: Dnd;
+function Mat({ p, game, mine, tap, cardProps, onPile, onApproach }: {
+  p: PlayerView; game: GameView; mine: boolean; tap: Tap; cardProps: CardProps;
   onPile: (x: { title: string; cards: CardView[] }) => void; onApproach?: () => void;
 }) {
   const z = p.zones;
@@ -480,7 +506,7 @@ function Mat({ p, game, mine, tap, cardProps, onPile, onApproach, dnd }: {
     </>
   );
   const home = (
-    <div className="home-area" data-tut={mine ? 'ui:home-me' : 'ui:home-opp'} {...(mine ? dnd('home') : {})}>
+    <div className="home-area" data-tut={mine ? 'ui:home-me' : 'ui:home-opp'} data-drop={mine ? 'home' : undefined}>
       <div className="mat-title">{raiders ? 'The Raiders have no Home: they stay in the City' : `${p.name}'s Home`}</div>
       <div className="home-cards">
         {z.home.map((c) => <Card key={c.uuid} card={c} mine={mine} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />)}
@@ -528,8 +554,8 @@ function Slot({ label, short, count, back, top, onClick }: { label: string; shor
  * Characters stand on a colored base in their player's color; City
  * cards never do, they lie on the location. That's how you tell them apart.
  */
-function LocationMat({ loc, game, me, opp, tap, cardProps, send, dnd }: {
-  loc: LocationView; game: GameView; me: PlayerView; opp?: PlayerView; tap: Tap; cardProps: CardProps; send: Send; dnd: Dnd;
+function LocationMat({ loc, game, me, opp, tap, cardProps, send }: {
+  loc: LocationView; game: GameView; me: PlayerView; opp?: PlayerView; tap: Tap; cardProps: CardProps; send: Send;
 }) {
   const theirs = loc.cards.filter((c) => c.controller === opp?.id);
   const city = loc.cards.filter((c) => c.controller === null);
@@ -543,15 +569,15 @@ function LocationMat({ loc, game, me, opp, tap, cardProps, send, dnd }: {
   const side = (cards: CardView[], who: 'mine' | 'theirs') => (
     // --n and --units tell the CSS how crowded the row is (an engaged card lies sideways: 1.4 widths),
     // so it can overlap the cards just enough to fit instead of scrolling (styles.css, "Crowded rows").
-    <div className={`loc-side ${who}`} style={{ ['--n' as string]: cards.length,
+    <div className={`loc-side ${who}`} data-drop={who === 'mine' ? `side:${loc.id}` : undefined} style={{ ['--n' as string]: cards.length,
       ['--units' as string]: cards.reduce((sum, c) => sum + (c.engaged ? 1.4 : 1), 0) }}>
       {cards.map((c) => <Card key={c.uuid} card={c} small mine={who === 'mine'} {...cardProps(c)} onClick={(e) => tap('inPlay')(c, e)} />)}
     </div>
   );
   return (
-    <div className={`location ${ctl}`} data-tut={loc.id} {...dnd(loc.id)}>
+    <div className={`location ${ctl}`} data-tut={loc.id} data-drop={`loc:${loc.id}`}>
       {side(theirs, 'theirs')}
-      <div className="loc-stack">
+      <div className="loc-stack" data-drop={`claim:${loc.id}`}>
         <div className="loc-card" onMouseEnter={() => loc.image && hover(locCard)} onMouseLeave={() => hover(null)}>
           {loc.image ? <img src={loc.image} alt={loc.name} draggable={false} /> : <div className="loc-card-text">{loc.name}</div>}
           {loc.controller && <span className={`loc-flag ${ctl}`} title={`Controlled by ${who}`}>⚑</span>}
@@ -726,7 +752,7 @@ function PhasePanel({ game, picks, setPicks, send, onHover, onInspect, arenaHidd
   const general = game.actions.filter((a) => a.card === null);
   const name = (id: string | null) => game.players.find((x) => x.id === id)?.name;
   return (
-    <section className={`phase-panel ${p || myTurn ? 'asking' : ''}`} data-tut="ui:panel">
+    <section className={`phase-panel ${p || myTurn ? 'asking' : ''}`} data-tut="ui:panel" data-drop="answer">
       <div className="phase-name">{game.winner ? 'Game over' : game.phase === 'setup' && game.players.length > 1 ? 'Setup' : PHASE_LABEL[game.phase]}</div>
       {game.winner && <div className="phase-sub winner-text">{game.winner === 'draw' ? 'A draw.' : `🏆 ${name(game.winner)} wins!`}</div>}
       {game.winner && <GameOverButtons />}
